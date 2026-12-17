@@ -1,0 +1,1650 @@
+{
+    "version": 8,
+    "name": "Outdoor-Satellite (local)",
+    "metadata": {
+        "mapbox:autocomposite": false,
+        "mapbox:uiParadigm": "layers",
+        "mapbox:sdk-support": {
+            "js": "3.14.0",
+            "android": "11.14.0",
+            "ios": "11.14.0"
+        },
+        "mapbox:groups": {},
+        "mapbox:uiExpandedImports": [],
+        "mapbox:trackposition": false
+    },
+    "center": [
+        -106.72276391062897,
+        28.958441570062448
+    ],
+    "zoom": 5.111087789728612,
+    "bearing": 0,
+    "pitch": 0,
+    "lights": [
+        {
+            "id": "directional",
+            "type": "directional",
+            "properties": {
+                "direction": [
+                    "match",
+                    [
+                        "config",
+                        "lightPreset"
+                    ],
+                    "dawn",
+                    [
+                        "match",
+                        [
+                            "config",
+                            "theme"
+                        ],
+                        "monochrome",
+                        [
+                            "literal",
+                            [
+                                120,
+                                40
+                            ]
+                        ],
+                        [
+                            "literal",
+                            [
+                                120,
+                                50
+                            ]
+                        ]
+                    ],
+                    "day",
+                    [
+                        "literal",
+                        [
+                            180,
+                            20
+                        ]
+                    ],
+                    "dusk",
+                    [
+                        "match",
+                        [
+                            "config",
+                            "theme"
+                        ],
+                        "monochrome",
+                        [
+                            "literal",
+                            [
+                                240,
+                                30
+                            ]
+                        ],
+                        [
+                            "literal",
+                            [
+                                240,
+                                80
+                            ]
+                        ]
+                    ],
+                    "night",
+                    [
+                        "literal",
+                        [
+                            270,
+                            20
+                        ]
+                    ],
+                    [
+                        "literal",
+                        [
+                            180,
+                            20
+                        ]
+                    ]
+                ],
+                "color": [
+                    "match",
+                    [
+                        "config",
+                        "lightPreset"
+                    ],
+                    "dawn",
+                    "hsl(33, 98%, 77%)",
+                    "day",
+                    "hsl(0, 0%, 100%)",
+                    "dusk",
+                    [
+                        "match",
+                        [
+                            "config",
+                            "theme"
+                        ],
+                        "monochrome",
+                        "hsl(30, 0%, 50%)",
+                        "hsl(30, 98%, 76%)"
+                    ],
+                    "night",
+                    [
+                        "match",
+                        [
+                            "config",
+                            "theme"
+                        ],
+                        "monochrome",
+                        "hsl(0, 0%, 0%)",
+                        "hsl(225, 15%, 29%)"
+                    ],
+                    "hsl(0, 0%, 100%)"
+                ],
+                "intensity": [
+                    "interpolate",
+                    [
+                        "linear"
+                    ],
+                    [
+                        "zoom"
+                    ],
+                    12,
+                    [
+                        "match",
+                        [
+                            "config",
+                            "lightPreset"
+                        ],
+                        "dawn",
+                        0.5,
+                        "day",
+                        [
+                            "match",
+                            [
+                                "config",
+                                "theme"
+                            ],
+                            "monochrome",
+                            0.3,
+                            0.2
+                        ],
+                        "dusk",
+                        0,
+                        "night",
+                        [
+                            "match",
+                            [
+                                "config",
+                                "theme"
+                            ],
+                            "monochrome",
+                            0.01,
+                            0
+                        ],
+                        0.2
+                    ],
+                    13,
+                    [
+                        "match",
+                        [
+                            "config",
+                            "lightPreset"
+                        ],
+                        "night",
+                        [
+                            "match",
+                            [
+                                "config",
+                                "theme"
+                            ],
+                            "monochrome",
+                            0.01,
+                            0
+                        ],
+                        0.2
+                    ],
+                    14,
+                    [
+                        "match",
+                        [
+                            "config",
+                            "lightPreset"
+                        ],
+                        "dawn",
+                        [
+                            "match",
+                            [
+                                "config",
+                                "theme"
+                            ],
+                            "monochrome",
+                            0.35,
+                            0.5
+                        ],
+                        "day",
+                        0.2,
+                        "dusk",
+                        [
+                            "match",
+                            [
+                                "config",
+                                "theme"
+                            ],
+                            "monochrome",
+                            0.15,
+                            0.2
+                        ],
+                        "night",
+                        [
+                            "match",
+                            [
+                                "config",
+                                "theme"
+                            ],
+                            "monochrome",
+                            0.25,
+                            0.5
+                        ],
+                        0.2
+                    ]
+                ],
+                "cast-shadows": true,
+                "shadow-intensity": [
+                    "match",
+                    [
+                        "config",
+                        "lightPreset"
+                    ],
+                    "night",
+                    0.5,
+                    "dusk",
+                    0.85,
+                    1
+                ],
+                "shadow-quality": 0.5
+            }
+        }
+    ],
+    "terrain": {
+        "source": "mapbox-dem",
+        "exaggeration": [
+            "interpolate",
+            [
+                "linear"
+            ],
+            [
+                "zoom"
+            ],
+            6,
+            0,
+            7,
+            1,
+            12,
+            1,
+            13.7,
+            0
+        ]
+    },
+    "fog": {
+        "vertical-range": [
+            30,
+            120
+        ],
+        "range": [
+            "interpolate",
+            [
+                "linear"
+            ],
+            [
+                "zoom"
+            ],
+            13,
+            [
+                "literal",
+                [
+                    4,
+                    15
+                ]
+            ],
+            15,
+            [
+                "literal",
+                [
+                    1,
+                    8
+                ]
+            ],
+            22,
+            [
+                "literal",
+                [
+                    14,
+                    20
+                ]
+            ]
+        ],
+        "color": [
+            "interpolate",
+            [
+                "exponential",
+                1.2
+            ],
+            [
+                "zoom"
+            ],
+            5,
+            [
+                "interpolate",
+                [
+                    "linear"
+                ],
+                [
+                    "measure-light",
+                    "brightness"
+                ],
+                0.1,
+                [
+                    "match",
+                    [
+                        "config",
+                        "theme"
+                    ],
+                    "monochrome",
+                    "hsla(0, 0%, 20%, 1)",
+                    "hsla(240, 9%, 55%, 1)"
+                ],
+                0.4,
+                "hsla(0, 0%, 100%, 1)"
+            ],
+            7,
+            [
+                "interpolate",
+                [
+                    "linear"
+                ],
+                [
+                    "measure-light",
+                    "brightness"
+                ],
+                0.02,
+                "hsla(213, 63%, 20%, 0.9)",
+                0.03,
+                "hsla(30, 65%, 60%, 0.5)",
+                0.4,
+                "hsla(10, 79%, 88%, 0.95)",
+                0.45,
+                "hsla(200, 60%, 98%, 0.9)"
+            ]
+        ],
+        "high-color": [
+            "interpolate",
+            [
+                "exponential",
+                1.2
+            ],
+            [
+                "zoom"
+            ],
+            5,
+            [
+                "interpolate",
+                [
+                    "linear"
+                ],
+                [
+                    "measure-light",
+                    "brightness"
+                ],
+                0.1,
+                "hsla(215, 100%, 20%, 1)",
+                0.4,
+                "hsla(215, 100%, 51%, 1)"
+            ],
+            7,
+            [
+                "interpolate",
+                [
+                    "linear"
+                ],
+                [
+                    "measure-light",
+                    "brightness"
+                ],
+                0,
+                "hsla(228, 38%, 20%, 1)",
+                0.05,
+                "hsla(360, 100%, 85%, 1)",
+                0.2,
+                "hsla(205, 88%, 86%, 1)",
+                0.4,
+                "hsla(270, 65%, 85%, 1)",
+                0.45,
+                "hsla(0, 0%, 100%, 1)"
+            ]
+        ],
+        "space-color": [
+            "interpolate",
+            [
+                "exponential",
+                1.2
+            ],
+            [
+                "zoom"
+            ],
+            5,
+            [
+                "match",
+                [
+                    "config",
+                    "theme"
+                ],
+                "monochrome",
+                "hsl(0, 0%, 0%)",
+                "hsl(211, 84%, 9%)"
+            ],
+            7,
+            [
+                "interpolate",
+                [
+                    "linear"
+                ],
+                [
+                    "measure-light",
+                    "brightness"
+                ],
+                0,
+                [
+                    "match",
+                    [
+                        "config",
+                        "theme"
+                    ],
+                    "monochrome",
+                    "hsl(0, 0%, 0%)",
+                    "hsl(211, 84%, 17%)"
+                ],
+                0.2,
+                "hsl(210, 40%, 30%)",
+                0.4,
+                "hsl(270, 45%, 98%)",
+                0.45,
+                "hsl(210, 100%, 80%)"
+            ]
+        ],
+        "horizon-blend": [
+            "interpolate",
+            [
+                "exponential",
+                1.2
+            ],
+            [
+                "zoom"
+            ],
+            5,
+            [
+                "match",
+                [
+                    "config",
+                    "theme"
+                ],
+                "monochrome",
+                0.001,
+                0.01
+            ],
+            7,
+            [
+                "interpolate",
+                [
+                    "exponential",
+                    1.2
+                ],
+                [
+                    "measure-light",
+                    "brightness"
+                ],
+                0.35,
+                0.03,
+                0.4,
+                0.1,
+                0.45,
+                0.03
+            ]
+        ],
+        "star-intensity": [
+            "interpolate",
+            [
+                "exponential",
+                1.2
+            ],
+            [
+                "zoom"
+            ],
+            5,
+            0.4,
+            7,
+            [
+                "interpolate",
+                [
+                    "exponential",
+                    1.2
+                ],
+                [
+                    "measure-light",
+                    "brightness"
+                ],
+                0.1,
+                0.2,
+                0.3,
+                0
+            ]
+        ]
+    },
+    "imports": [
+        {
+            "id": "basemap",
+            "url": "mapbox://styles/mapbox/standard",
+            "config": {
+                "colorTrunks": "hsla(196, 1%, 85%, 0)",
+                "backgroundPointOfInterestLabels": "none",
+                "colorPlaceLabels": "#000000",
+                "roadsBrightness": "0.7",
+                "showLandmarkIcons": true,
+                "show3dObjects": true,
+                "colorGreenspace": "hsl(103, 59%, 82%)",
+                "show3dTrees": true,
+                "densityPointOfInterestLabels": 2,
+                "showPlaceLabels": false,
+                "theme": "custom",
+                "colorModePointOfInterestLabels": "single",
+                "show3dLandmarks": true,
+                "colorCommercial": "hsl(54, 39%, 94%)",
+                "colorPointOfInterestLabels": "hsl(203, 6%, 46%)",
+                "theme-data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABAAAAAAgCAIAAAADnJ3xAAAACXBIWXMAAAsTAAALEwEAmpwYAAAJymlUWHRYTUw6Y29tLmFkb2JlLnhtcAAAAAAAPD94cGFja2V0IGJlZ2luPSLvu78iIGlkPSJXNU0wTXBDZWhpSHpyZVN6TlRjemtjOWQiPz4gPHg6eG1wbWV0YSB4bWxuczp4PSJhZG9iZTpuczptZXRhLyIgeDp4bXB0az0iQWRvYmUgWE1QIENvcmUgMTAuMC1jMDAwIDc5LmQwNGNjMTY5OCwgMjAyNS8wNy8wMi0xMjoxODoxMyAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvIiB4bWxuczpkYz0iaHR0cDovL3B1cmwub3JnL2RjL2VsZW1lbnRzLzEuMS8iIHhtbG5zOnBob3Rvc2hvcD0iaHR0cDovL25zLmFkb2JlLmNvbS9waG90b3Nob3AvMS4wLyIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0RXZ0PSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VFdmVudCMiIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VSZWYjIiB4bXA6Q3JlYXRvclRvb2w9IkFkb2JlIFBob3Rvc2hvcCAyNy4zIChNYWNpbnRvc2gpIiB4bXA6Q3JlYXRlRGF0ZT0iMjAyNi0wOC0yM1QxNDoxMzoxNS0wNDowMCIgeG1wOk1vZGlmeURhdGU9IjIwMjYtMDgtMjNUMTY6MTc6NTgtMDQ6MDAiIHhtcDpNZXRhZGF0YURhdGU9IjIwMjYtMDgtMjNUMTY6MTc6NTgtMDQ6MDAiIGRjOmZvcm1hdD0iaW1hZ2UvcG5nIiBwaG90b3Nob3A6Q29sb3JNb2RlPSIzIiB4bXBNTTpJbnN0YW5jZUlEPSJ4bXAuaWlkOjQ2MWYxMzg2LTg0NmEtNGYwMC1iNDg2LTBiMTc1ZGM5NjllNiIgeG1wTU06RG9jdW1lbnRJRD0iYWRvYmU6ZG9jaWQ6cGhvdG9zaG9wOjUyMmIzMTZhLWIzNjMtZDg0YS04ODU4LTljN2RmZmZmYTIyYyIgeG1wTU06T3JpZ2luYWxEb2N1bWVudElEPSJ4bXAuZGlkOmIzZGQyOTQ0LTQ1MGMtNDFhNy04YzllLWU2M2E4M2JjMzMxOSI+IDx4bXBNTTpIaXN0b3J5PiA8cmRmOlNlcT4gPHJkZjpsaSBzdEV2dDphY3Rpb249ImNyZWF0ZWQiIHN0RXZ0Omluc3RhbmNlSUQ9InhtcC5paWQ6YjNkZDI5NDQtNDUwYy00MWE3LThjOWUtZTYzYTgzYmMzMzE5IiBzdEV2dDp3aGVuPSIyMDI2LTA4LTIzVDE0OjEzOjE1LTA0OjAwIiBzdEV2dDpzb2Z0d2FyZUFnZW50PSJBZG9iZSBQaG90b3Nob3AgMjcuMyAoTWFjaW50b3NoKSIvPiA8cmRmOmxpIHN0RXZ0OmFjdGlvbj0iY29udmVydGVkIiBzdEV2dDpwYXJhbWV0ZXJzPSJmcm9tIGltYWdlL3BuZyB0byBhcHBsaWNhdGlvbi92bmQuYWRvYmUucGhvdG9zaG9wIi8+IDxyZGY6bGkgc3RFdnQ6YWN0aW9uPSJzYXZlZCIgc3RFdnQ6aW5zdGFuY2VJRD0ieG1wLmlpZDpjODA0YTA1ZS0xZTFhLTRmMGYtYTJmZC03N2E4NmNkY2FhMjgiIHN0RXZ0OndoZW49IjIwMjYtMDgtMjNUMTY6MTc6MjgtMDQ6MDAiIHN0RXZ0OnNvZnR3YXJlQWdlbnQ9IkFkb2JlIFBob3Rvc2hvcCAyNy4zIChNYWNpbnRvc2gpIiBzdEV2dDpjaGFuZ2VkPSIvIi8+IDxyZGY6bGkgc3RFdnQ6YWN0aW9uPSJzYXZlZCIgc3RFdnQ6aW5zdGFuY2VJRD0ieG1wLmlpZDo1YmQ1MGRiMi0yZjAzLTQwMGQtOGUzYS1iNzQ2NGU2NDZjNzciIHN0RXZ0OndoZW49IjIwMjYtMDgtMjNUMTY6MTc6NTgtMDQ6MDAiIHN0RXZ0OnNvZnR3YXJlQWdlbnQ9IkFkb2JlIFBob3Rvc2hvcCAyNy4zIChNYWNpbnRvc2gpIiBzdEV2dDpjaGFuZ2VkPSIvIi8+IDxyZGY6bGkgc3RFdnQ6YWN0aW9uPSJjb252ZXJ0ZWQiIHN0RXZ0OnBhcmFtZXRlcnM9ImZyb20gYXBwbGljYXRpb24vdm5kLmFkb2JlLnBob3Rvc2hvcCB0byBpbWFnZS9wbmciLz4gPHJkZjpsaSBzdEV2dDphY3Rpb249ImRlcml2ZWQiIHN0RXZ0OnBhcmFtZXRlcnM9ImNvbnZlcnRlZCBmcm9tIGFwcGxpY2F0aW9uL3ZuZC5hZG9iZS5waG90b3Nob3AgdG8gaW1hZ2UvcG5nIi8+IDxyZGY6bGkgc3RFdnQ6YWN0aW9uPSJzYXZlZCIgc3RFdnQ6aW5zdGFuY2VJRD0ieG1wLmlpZDo0NjFmMTM4Ni04NDZhLTRmMDAtYjQ4Ni0wYjE3NWRjOTY5ZTYiIHN0RXZ0OndoZW49IjIwMjYtMDgtMjNUMTY6MTc6NTgtMDQ6MDAiIHN0RXZ0OnNvZnR3YXJlQWdlbnQ9IkFkb2JlIFBob3Rvc2hvcCAyNy4zIChNYWNpbnRvc2gpIiBzdEV2dDpjaGFuZ2VkPSIvIi8+IDwvcmRmOlNlcT4gPC94bXBNTTpIaXN0b3J5PiA8eG1wTU06RGVyaXZlZEZyb20gc3RSZWY6aW5zdGFuY2VJRD0ieG1wLmlpZDo1YmQ1MGRiMi0yZjAzLTQwMGQtOGUzYS1iNzQ2NGU2NDZjNzciIHN0UmVmOmRvY3VtZW50SUQ9InhtcC5kaWQ6YjNkZDI5NDQtNDUwYy00MWE3LThjOWUtZTYzYTgzYmMzMzE5IiBzdFJlZjpvcmlnaW5hbERvY3VtZW50SUQ9InhtcC5kaWQ6YjNkZDI5NDQtNDUwYy00MWE3LThjOWUtZTYzYTgzYmMzMzE5Ii8+IDwvcmRmOkRlc2NyaXB0aW9uPiA8L3JkZjpSREY+IDwveDp4bXBtZXRhPiA8P3hwYWNrZXQgZW5kPSJyIj8+Hp1QDAAAKlNJREFUeJydneuO5MaxhHemR3prS7AECbIgwBfY8OseSFyXYuOLCHIPfwzYHHZWVuQt6kL226c/jre3t0+fPr2/v7/9cbxer4+Pj9fr9c3/jo+Pj2+++ebbb7895/qvc+X6yoccv/322yX/Ot7/OPSGS+yRcJ23Jo5W15XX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",
+                "colorMedical": "hsla(41, 34%, 100%, 0.8)",
+                "colorLand": "hsl(66, 56%, 88%)",
+                "showIndoor": false,
+                "colorRoads": "hsl(214, 0%, 100%)",
+                "showPointOfInterestLabels": false,
+                "colorAdminBoundaries": "hsl(196, 1%, 85%)",
+                "colorWater": "hsl(192, 30%, 70%)",
+                "lightPreset": "day",
+                "showTransitLabels": false,
+                "colorMotorways": "hsla(196, 1%, 85%, 0)",
+                "showAdminBoundaries": true,
+                "showPedestrianRoads": false,
+                "colorBuildings": "hsl(40, 43%, 93%)",
+                "showRoadLabels": false,
+                "colorIndustrial": "hsla(66, 21%, 82%, 0.7)"
+            }
+        }
+    ],
+    "sources": {
+        "composite": {
+            "url": "mapbox://mapbox.mapbox-streets-v8",
+            "type": "vector"
+        },
+        "mapbox-dem": {
+            "type": "raster-dem",
+            "url": "mapbox://mapbox.mapbox-terrain-dem-v1",
+            "tileSize": 512
+        },
+        "mapbox://mapbox.satellite": {
+            "type": "raster",
+            "url": "mapbox://mapbox.satellite",
+            "tileSize": 256
+        }
+    },
+    "sprite": "mapbox://sprites/sarnett/cmtd0fmqa005v01s9hk1a3jdz/ekhs3dcuv5r9q7oec7g99s8qj",
+    "glyphs": "mapbox://fonts/mapbox/{fontstack}/{range}.pbf",
+    "projection": {
+        "name": "globe"
+    },
+    "layers": [
+        {
+            "id": "natural-label-peak",
+            "type": "symbol",
+            "source": "composite",
+            "source-layer": "natural_label",
+            "slot": "top",
+            "filter": [
+                "all",
+                [
+                    "match",
+                    [
+                        "get",
+                        "class"
+                    ],
+                    [
+                        "landform"
+                    ],
+                    [
+                        "case",
+                        [
+                            "has",
+                            "$localized"
+                        ],
+                        true,
+                        [
+                            "match",
+                            [
+                                "get",
+                                "worldview"
+                            ],
+                            [
+                                "all",
+                                "US"
+                            ],
+                            true,
+                            false
+                        ]
+                    ],
+                    false
+                ],
+                [
+                    "==",
+                    [
+                        "geometry-type"
+                    ],
+                    "Point"
+                ]
+            ],
+            "layout": {
+                "text-font": [
+                    "Roboto Bold Italic",
+                    "Arial Unicode MS Regular"
+                ],
+                "text-size": [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        18,
+                        5,
+                        12
+                    ],
+                    17,
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        18,
+                        13,
+                        12
+                    ]
+                ],
+                "text-anchor": [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        "center",
+                        5,
+                        "top"
+                    ],
+                    17,
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        "center",
+                        13,
+                        "top"
+                    ]
+                ],
+                "text-offset": [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        [
+                            "literal",
+                            [
+                                0,
+                                0
+                            ]
+                        ],
+                        5,
+                        [
+                            "literal",
+                            [
+                                0,
+                                0.75
+                            ]
+                        ]
+                    ],
+                    17,
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        [
+                            "literal",
+                            [
+                                0,
+                                0
+                            ]
+                        ],
+                        13,
+                        [
+                            "literal",
+                            [
+                                0,
+                                0.75
+                            ]
+                        ]
+                    ]
+                ],
+                "text-max-width": 6,
+                "text-optional": true,
+                "text-size-scale-range": [
+                    0.8,
+                    1.1
+                ]
+            },
+            "paint": {
+                "text-halo-color": [
+                    "interpolate",
+                    [
+                        "linear"
+                    ],
+                    [
+                        "measure-light",
+                        "brightness"
+                    ],
+                    0.25,
+                    "hsl(0, 0%, 0%)",
+                    0.3,
+                    "hsl(20, 20%, 100%)"
+                ],
+                "text-halo-blur": 0.5,
+                "text-color": [
+                    "interpolate",
+                    [
+                        "linear"
+                    ],
+                    [
+                        "measure-light",
+                        "brightness"
+                    ],
+                    0.25,
+                    "hsl(58, 18%, 58%)",
+                    0.3,
+                    "hsl(58, 68%, 18%)"
+                ],
+                "icon-opacity": [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    [
+                        "match",
+                        [
+                            "get",
+                            "filterrank"
+                        ],
+                        [
+                            1,
+                            2,
+                            3,
+                            4
+                        ],
+                        1,
+                        0
+                    ],
+                    13,
+                    [
+                        "match",
+                        [
+                            "get",
+                            "filterrank"
+                        ],
+                        [
+                            1,
+                            2,
+                            3,
+                            4,
+                            5
+                        ],
+                        1,
+                        0
+                    ]
+                ],
+                "text-halo-width": 1,
+                "text-opacity": [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    [
+                        "match",
+                        [
+                            "get",
+                            "filterrank"
+                        ],
+                        [
+                            1,
+                            2,
+                            3,
+                            4
+                        ],
+                        1,
+                        0
+                    ],
+                    13,
+                    [
+                        "match",
+                        [
+                            "get",
+                            "filterrank"
+                        ],
+                        [
+                            1,
+                            2,
+                            3,
+                            4,
+                            5
+                        ],
+                        1,
+                        0
+                    ]
+                ],
+                "text-emissive-strength": 0.5
+            }
+        },
+        {
+            "id": "natural-label-glacier",
+            "type": "symbol",
+            "source": "composite",
+            "source-layer": "natural_label",
+            "slot": "top",
+            "filter": [
+                "all",
+                [
+                    "match",
+                    [
+                        "get",
+                        "class"
+                    ],
+                    [
+                        "glacier"
+                    ],
+                    [
+                        "case",
+                        [
+                            "has",
+                            "$localized"
+                        ],
+                        true,
+                        [
+                            "match",
+                            [
+                                "get",
+                                "worldview"
+                            ],
+                            [
+                                "all",
+                                "US"
+                            ],
+                            true,
+                            false
+                        ]
+                    ],
+                    false
+                ],
+                [
+                    "case",
+                    [
+                        "<=",
+                        [
+                            "pitch"
+                        ],
+                        45
+                    ],
+                    true,
+                    [
+                        "<=",
+                        [
+                            "distance-from-center"
+                        ],
+                        0
+                    ]
+                ],
+                [
+                    "==",
+                    [
+                        "geometry-type"
+                    ],
+                    "Point"
+                ]
+            ],
+            "layout": {
+                "text-font": [
+                    "Roboto Bold Italic",
+                    "Arial Unicode MS Regular"
+                ],
+                "text-field": [
+                    "coalesce",
+                    [
+                        "get",
+                        "name_en"
+                    ],
+                    [
+                        "get",
+                        "name"
+                    ]
+                ],
+                "text-size": [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        18,
+                        5,
+                        12
+                    ],
+                    17,
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        18,
+                        13,
+                        12
+                    ]
+                ],
+                "text-anchor": [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        "center",
+                        5,
+                        "top"
+                    ],
+                    17,
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        "center",
+                        13,
+                        "top"
+                    ]
+                ],
+                "text-offset": [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        [
+                            "literal",
+                            [
+                                0,
+                                0
+                            ]
+                        ],
+                        5,
+                        [
+                            "literal",
+                            [
+                                0,
+                                0.8
+                            ]
+                        ]
+                    ],
+                    17,
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        [
+                            "literal",
+                            [
+                                0,
+                                0
+                            ]
+                        ],
+                        13,
+                        [
+                            "literal",
+                            [
+                                0,
+                                0.8
+                            ]
+                        ]
+                    ]
+                ],
+                "text-max-width": 6,
+                "icon-image": [
+                    "image",
+                    "marker",
+                    {
+                        "params": {
+                            "icon": [
+                                "match",
+                                [
+                                    "config",
+                                    "lightPreset",
+                                    "basemap"
+                                ],
+                                [
+                                    "dusk",
+                                    "night"
+                                ],
+                                "hsl(199, 30%, 50%)",
+                                "hsl(199, 70%, 35%)"
+                            ],
+                            "icon-stroke": [
+                                "match",
+                                [
+                                    "config",
+                                    "lightPreset",
+                                    "basemap"
+                                ],
+                                [
+                                    "dusk",
+                                    "night"
+                                ],
+                                "hsl(0, 0%, 0%)",
+                                "hsl(0, 0%, 100%)"
+                            ]
+                        }
+                    }
+                ]
+            },
+            "paint": {
+                "text-halo-color": [
+                    "interpolate",
+                    [
+                        "linear"
+                    ],
+                    [
+                        "measure-light",
+                        "brightness"
+                    ],
+                    0.25,
+                    "hsl(0, 0%, 0%)",
+                    0.3,
+                    "hsl(20, 20%, 100%)"
+                ],
+                "text-halo-width": 1,
+                "text-halo-blur": 0.5,
+                "text-color": [
+                    "interpolate",
+                    [
+                        "linear"
+                    ],
+                    [
+                        "measure-light",
+                        "brightness"
+                    ],
+                    0.25,
+                    "hsl(199, 30%, 50%)",
+                    0.3,
+                    "hsl(199, 70%, 35%)"
+                ],
+                "icon-opacity": [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        0,
+                        5,
+                        1
+                    ],
+                    17,
+                    [
+                        "step",
+                        [
+                            "get",
+                            "sizerank"
+                        ],
+                        0,
+                        13,
+                        1
+                    ]
+                ]
+            }
+        },
+        {
+            "id": "mapbox-satellite",
+            "type": "raster",
+            "source": "mapbox://mapbox.satellite",
+            "slot": "bottom",
+            "layout": {},
+            "paint": {
+                "raster-emissive-strength": 1,
+                "raster-saturation": -0.5,
+                "raster-fade-duration": 10
+            }
+        },
+        {
+            "id": "water",
+            "type": "fill",
+            "source": "composite",
+            "source-layer": "water",
+            "slot": "bottom",
+            "layout": {},
+            "paint": {
+                "fill-emissive-strength": 1,
+                "fill-color": "hsla(192, 100%, 77%, 0.62)",
+                "fill-opacity": 0.8,
+                "fill-outline-color": "hsla(192, 30%, 70%, 0)"
+            }
+        },
+        {
+            "id": "track-case",
+            "type": "line",
+            "source": "composite",
+            "source-layer": "road",
+            "slot": "middle",
+            "filter": [
+                "all",
+                [
+                    "match",
+                    [
+                        "get",
+                        "class"
+                    ],
+                    [
+                        "track"
+                    ],
+                    true,
+                    false
+                ],
+                [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    [
+                        "!",
+                        [
+                            "match",
+                            [
+                                "get",
+                                "type"
+                            ],
+                            [
+                                "steps",
+                                "sidewalk",
+                                "crossing"
+                            ],
+                            true,
+                            false
+                        ]
+                    ],
+                    16,
+                    [
+                        "!=",
+                        [
+                            "get",
+                            "type"
+                        ],
+                        "steps"
+                    ]
+                ],
+                [
+                    "match",
+                    [
+                        "get",
+                        "structure"
+                    ],
+                    [
+                        "none",
+                        "ford"
+                    ],
+                    true,
+                    false
+                ],
+                [
+                    "==",
+                    [
+                        "geometry-type"
+                    ],
+                    "LineString"
+                ]
+            ],
+            "layout": {
+                "line-join": [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    "miter",
+                    14,
+                    "round"
+                ]
+            },
+            "paint": {
+                "line-color": [
+                    "interpolate",
+                    [
+                        "linear"
+                    ],
+                    [
+                        "measure-light",
+                        "brightness"
+                    ],
+                    0.25,
+                    "hsla (0, 0%, 100%, 0.6)",
+                    0.3,
+                    "hsla (0, 0%, 16%, 0.5)"
+                ],
+                "line-dasharray": [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    [
+                        "literal",
+                        [
+                            4,
+                            1
+                        ]
+                    ],
+                    15,
+                    [
+                        "literal",
+                        [
+                            6,
+                            1
+                        ]
+                    ]
+                ],
+                "line-width": [
+                    "interpolate",
+                    [
+                        "exponential",
+                        1.5
+                    ],
+                    [
+                        "zoom"
+                    ],
+                    14,
+                    1,
+                    22,
+                    2
+                ],
+                "line-gap-width": [
+                    "interpolate",
+                    [
+                        "exponential",
+                        1.5
+                    ],
+                    [
+                        "zoom"
+                    ],
+                    14,
+                    1,
+                    18,
+                    10,
+                    22,
+                    100
+                ],
+                "line-emissive-strength": 1
+            }
+        },
+        {
+            "id": "path",
+            "type": "line",
+            "source": "composite",
+            "source-layer": "road",
+            "slot": "middle",
+            "filter": [
+                "all",
+                [
+                    "==",
+                    [
+                        "get",
+                        "class"
+                    ],
+                    "path"
+                ],
+                [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    [
+                        "!",
+                        [
+                            "match",
+                            [
+                                "get",
+                                "type"
+                            ],
+                            [
+                                "steps",
+                                "sidewalk",
+                                "crossing"
+                            ],
+                            true,
+                            false
+                        ]
+                    ],
+                    16,
+                    [
+                        "!=",
+                        [
+                            "get",
+                            "type"
+                        ],
+                        "steps"
+                    ]
+                ],
+                [
+                    "match",
+                    [
+                        "get",
+                        "structure"
+                    ],
+                    [
+                        "none",
+                        "ford"
+                    ],
+                    true,
+                    false
+                ],
+                [
+                    "==",
+                    [
+                        "geometry-type"
+                    ],
+                    "LineString"
+                ],
+                [
+                    "match",
+                    [
+                        "get",
+                        "type"
+                    ],
+                    [
+                        "",
+                        "piste"
+                    ],
+                    false,
+                    true
+                ]
+            ],
+            "layout": {
+                "line-join": [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    "miter",
+                    14,
+                    "round"
+                ]
+            },
+            "paint": {
+                "line-dasharray": [
+                    2,
+                    2
+                ],
+                "line-emissive-strength": 1,
+                "line-color": [
+                    "interpolate",
+                    [
+                        "linear"
+                    ],
+                    [
+                        "measure-light",
+                        "brightness"
+                    ],
+                    0.25,
+                    "hsl(0, 0%, 100%)",
+                    0.3,
+                    "hsl(0, 0%, 16%)"
+                ]
+            }
+        },
+        {
+            "id": "path-track-labels",
+            "type": "symbol",
+            "source": "composite",
+            "source-layer": "road",
+            "slot": "middle",
+            "filter": [
+                "all",
+                [
+                    "match",
+                    [
+                        "get",
+                        "class"
+                    ],
+                    [
+                        "path",
+                        "track"
+                    ],
+                    true,
+                    false
+                ],
+                [
+                    "step",
+                    [
+                        "zoom"
+                    ],
+                    [
+                        "!",
+                        [
+                            "match",
+                            [
+                                "get",
+                                "type"
+                            ],
+                            [
+                                "steps",
+                                "sidewalk",
+                                "crossing"
+                            ],
+                            true,
+                            false
+                        ]
+                    ],
+                    16,
+                    [
+                        "!=",
+                        [
+                            "get",
+                            "type"
+                        ],
+                        "steps"
+                    ]
+                ],
+                [
+                    "match",
+                    [
+                        "get",
+                        "structure"
+                    ],
+                    [
+                        "none",
+                        "ford"
+                    ],
+                    true,
+                    false
+                ],
+                [
+                    "==",
+                    [
+                        "geometry-type"
+                    ],
+                    "LineString"
+                ],
+                [
+                    "match",
+                    [
+                        "get",
+                        "type"
+                    ],
+                    [
+                        "piste"
+                    ],
+                    false,
+                    true
+                ]
+            ],
+            "layout": {
+                "symbol-placement": "line",
+                "text-field": [
+                    "to-string",
+                    [
+                        "get",
+                        "name"
+                    ]
+                ],
+                "text-font": [
+                    "Roboto Medium",
+                    "Arial Unicode MS Regular"
+                ],
+                "text-size": 12
+            },
+            "paint": {
+                "text-color": [
+                    "interpolate",
+                    [
+                        "linear"
+                    ],
+                    [
+                        "measure-light",
+                        "brightness"
+                    ],
+                    0.25,
+                    "hsl(0, 0%, 78%)",
+                    0.3,
+                    "hsl(0, 0, 18%)"
+                ],
+                "text-halo-color": [
+                    "interpolate",
+                    [
+                        "linear"
+                    ],
+                    [
+                        "measure-light",
+                        "brightness"
+                    ],
+                    0.25,
+                    "hsl(0, 0%, 0%)",
+                    0.3,
+                    "hsl(20, 20%, 100%)"
+                ],
+                "text-halo-width": 1,
+                "text-halo-blur": 0.5
+            }
+        },
+        {
+            "id": "Border",
+            "type": "line",
+            "source": "composite",
+            "source-layer": "admin",
+            "slot": "",
+            "filter": [
+                "match",
+                [
+                    "get",
+                    "admin_level"
+                ],
+                0,
+                true,
+                false
+            ],
+            "layout": {
+                "line-cap": "round",
+                "line-join": "round",
+                "line-round-limit": 1
+            },
+            "paint": {
+                "line-emissive-strength": 1,
+                "line-width": [
+                    "interpolate",
+                    [
+                        "exponential",
+                        1.5
+                    ],
+                    [
+                        "zoom"
+                    ],
+                    0,
+                    2,
+                    16,
+                    4
+                ],
+                "line-color": [
+                    "interpolate",
+                    [
+                        "linear"
+                    ],
+                    [
+                        "get",
+                        "admin_level"
+                    ],
+                    0,
+                    "hsl(229, 0%, 0%)",
+                    0.3333333333333333,
+                    "hsl(232, 0%, 0%)",
+                    0.6666666666666666,
+                    "hsl(241, 0%, 0%)",
+                    1,
+                    "hsl(0, 1%, 92%)",
+                    1.3333333333333333,
+                    "hsl(60, 70%, 69%)",
+                    1.6666666666666667,
+                    "hsl(60, 65%, 56%)",
+                    2,
+                    "hsl(60, 55%, 46%)"
+                ]
+            }
+        }
+    ]
+}

@@ -1,0 +1,2461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Border surveillance tower map</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.css">
+  <link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.css">
+  <!-- Snapshot of styles/tower-map.css. No sibling files are required. -->
+  <style>
+.map-container {
+    position: relative;
+    width: 80vw;
+    max-width: 80vw;
+    height: 700px;
+    margin-bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    overflow: hidden;
+}
+
+#map {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    width: 100%;
+}
+
+.leaflet-container {
+    font-size: 1rem;
+}
+
+/* The article reset removes semantic bold; restore it within the map copy. */
+.map-container .lpScrollPanel b,
+.map-container .lpScrollPanel strong,
+.map-container #mobileSearch b,
+.map-container #mobileSearch strong {
+    font-weight: 700;
+}
+
+#map .leaflet-control-attribution {
+    font-size: 10px;
+    line-height: 14px;
+}
+
+.map-container #entitySearch {
+    color: #000;
+}
+
+.reselect-remains,
+.reselect-tower {
+    cursor: pointer;
+    text-decoration-line: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+    text-decoration-color: transparent;
+    transition: text-decoration-color 300ms ease-in-out;
+}
+
+.reselect-remains:hover,
+.reselect-tower:hover {
+    text-decoration-color: currentColor;
+}
+
+#mapLoadOverlay {
+    position: absolute;
+    inset: 0;
+    z-index: 99999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #f4f3f0;
+    transition: opacity 0.4s ease;
+}
+
+#map .tower-icon-svg {
+    transition: transform 0.2s ease;
+    transform-origin: center center;
+}
+
+#map .tower-icon-poly,
+#map .viewshed-mask { transition: fill-opacity 0.2s ease; }
+#map .remains-circle { transition: r 0.2s ease, fill-opacity 0.2s ease; }
+#map .match-line { transition: opacity 0.2s ease; }
+
+.map-container .lpScrollInner {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.25) transparent;
+}
+
+.map-container .lpScrollInner::-webkit-scrollbar { width: 8px; }
+.map-container .lpScrollInner::-webkit-scrollbar-track { background: transparent; }
+.map-container .lpScrollInner::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.25);
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+.map-container .lpScrollInner::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.4); }
+
+.map-container .methodology-link,
+.map-container .methodology-link:link,
+.map-container .methodology-link:visited {
+    color: #888;
+    transition: color 200ms ease-in-out;
+    text-decoration: underline !important;
+}
+.map-container .methodology-link:hover { color: #222; }
+
+.map-load-spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid #ddd;
+    border-top-color: #2f4bf6;
+    border-radius: 50%;
+    animation: mapLoadSpin 0.8s linear infinite;
+}
+
+@keyframes mapLoadSpin {
+    to { transform: rotate(360deg); }
+}
+
+@media (max-width: 768px) {
+    .map-container {
+        width: 100%;
+        max-width: 100%;
+        box-sizing: border-box;
+        border: 1px solid #ddd;
+    }
+
+    .leaflet-control-zoom { display: none !important; }
+}
+
+  </style>
+  <style>
+    html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; }
+    /* Replace the article frame with a full-window standalone map. */
+    .map-container {
+      width: 100%;
+      max-width: none;
+      height: 100vh;
+      height: 100dvh;
+      margin: 0;
+      left: 0;
+      transform: none;
+      border: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="map-container">
+    <div id="map" aria-label="Border surveillance tower map"></div>
+    <div id="mapLoadOverlay" role="status" aria-label="Loading map">
+      <div class="map-load-spinner" aria-hidden="true"></div>
+    </div>
+  </div>
+  <noscript>This interactive map requires JavaScript and an internet connection.</noscript>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.3/dist/leaflet.js"></script>
+  <script src="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.js"></script>
+  <!-- Snapshot of the customized scripts/leaflet-mapbox-gl.js bridge. -->
+  <script>
+(function (root, factory) {
+    // This file is used as a browser script inside a WordPress page. Prefer the
+    // browser globals even when the host page happens to expose an AMD loader.
+    if (typeof window !== 'undefined' && window.L) {
+        root.returnExports = factory(window.L, window.mapboxgl);
+    } else if (typeof define === 'function' && define.amd) {
+        // AMD
+        define(['leaflet', 'mapbox-gl'], factory);
+    } else if (typeof exports === 'object') {
+        // Node, CommonJS-like
+        module.exports = factory(require('leaflet'), require('mapbox-gl'));
+    } else {
+        root.returnExports = factory(root.L, root.mapboxgl);
+    }
+}(typeof self !== 'undefined' ? self : this, function (L, mapboxgl) {
+    function getMapboxGL() {
+        mapboxgl = mapboxgl || (typeof window !== 'undefined' && window.mapboxgl);
+        if (!mapboxgl) {
+            throw new Error('Mapbox GL must load before the tower map app.');
+        }
+        return mapboxgl;
+    }
+
+    L.MapboxGL = L.Layer.extend({
+            options: {
+            updateInterval: 32,
+            // How much to extend the overlay view (relative to map size)
+            // e.g. 0.1 would be 10% of map view in each direction
+            padding: 0.1,
+            // whether or not to register the mouse and keyboard
+            // events on the mapbox overlay
+            interactive: false,
+            // set the tilepane as the default pane to draw gl tiles
+            pane: 'tilePane'
+        },
+
+        initialize: function (options) {
+            L.setOptions(this, options);
+
+            if (options.accessToken) {
+                getMapboxGL().accessToken = options.accessToken;
+            }
+
+            // setup throttling the update event when panning
+            this._throttledUpdate = L.Util.throttle(this._update, this.options.updateInterval, this);
+        },
+
+        onAdd: function (map) {
+            if (!this._container) {
+                this._initContainer();
+            }
+
+            var paneName = this.getPaneName();
+            map.getPane(paneName).appendChild(this._container);
+            
+            this._initGL();
+
+            this._offset = this._map.containerPointToLayerPoint([0, 0]);
+
+            // work around https://github.com/mapbox/mapbox-gl-leaflet/issues/47
+            if (map.options.zoomAnimation) {
+                L.DomEvent.on(map._proxy, L.DomUtil.TRANSITION_END, this._transitionEnd, this);
+            }
+            
+            map._addZoomLimit(this);
+        },
+
+        onRemove: function (map) {
+            if (this._map._proxy && this._map.options.zoomAnimation) {
+                L.DomEvent.off(this._map._proxy, L.DomUtil.TRANSITION_END, this._transitionEnd, this);
+            }
+            var paneName = this.getPaneName();
+            map.getPane(paneName).removeChild(this._container);
+        },
+
+        getEvents: function () {
+            return {
+                move: this._throttledUpdate, // sensibly throttle updating while panning
+                zoomanim: this._animateZoom, // applys the zoom animation to the <canvas>
+                zoom: this._pinchZoom, // animate every zoom event for smoother pinch-zooming
+                zoomstart: this._zoomStart, // flag starting a zoom to disable panning
+                zoomend: this._zoomEnd,
+                resize: this._resize
+            };
+        },
+
+        getMapboxMap: function () {
+            return this._glMap;
+        },
+
+        getCanvas: function () {
+            return this._glMap.getCanvas();
+        },
+
+        getSize: function () {
+            return this._map.getSize().multiplyBy(1 + this.options.padding * 2);
+        },
+
+        getBounds: function () {
+            var halfSize = this.getSize().multiplyBy(0.5);
+            var center = this._map.latLngToContainerPoint(this._map.getCenter());
+            return L.latLngBounds(
+                this._map.containerPointToLatLng(center.subtract(halfSize)),
+                this._map.containerPointToLatLng(center.add(halfSize))
+            );
+        },
+
+        getContainer: function () {
+            return this._container;
+        },
+        
+        // returns the pane name set in options if it is a valid pane, defaults to tilePane
+        getPaneName: function () {
+            return this._map.getPane(this.options.pane) ? this.options.pane : 'tilePane'; 
+        },
+        
+        _initContainer: function () {
+            var container = this._container = L.DomUtil.create('div', 'leaflet-gl-layer');
+
+            var size = this.getSize();
+            var offset = this._map.getSize().multiplyBy(this.options.padding);
+            container.style.width  = size.x + 'px';
+            container.style.height = size.y + 'px';
+
+            var topLeft = this._map.containerPointToLayerPoint([0, 0]).subtract(offset);
+
+            L.DomUtil.setPosition(container, topLeft);
+        },
+
+        _initGL: function () {
+            var center = this._map.getCenter();
+
+            var options = L.extend({}, this.options, {
+                container: this._container,
+                center: [center.lng, center.lat],
+                zoom: this._map.getZoom() - 1,
+                attributionControl: false
+            });
+
+            if (!this._glMap) this._glMap = new (getMapboxGL().Map)(options);
+            else {
+                this._glMap.setCenter(options.center);
+                this._glMap.setZoom(options.zoom);
+            }
+
+            // allow GL base map to pan beyond min/max latitudes
+            this._glMap.transform.latRange = null;
+            this._transformGL(this._glMap);
+
+            if (this._glMap._canvas.canvas) {
+                // older versions of mapbox-gl surfaced the canvas differently
+                this._glMap._actualCanvas = this._glMap._canvas.canvas;
+            } else {
+                this._glMap._actualCanvas = this._glMap._canvas;
+            }
+
+            // treat child <canvas> element like L.ImageOverlay
+            var canvas = this._glMap._actualCanvas;
+            L.DomUtil.addClass(canvas, 'leaflet-image-layer');
+            L.DomUtil.addClass(canvas, 'leaflet-zoom-animated');
+            if (this.options.interactive) {
+                L.DomUtil.addClass(canvas, 'leaflet-interactive');
+            }
+            if (this.options.className) {
+                L.DomUtil.addClass(canvas, this.options.className);
+            }
+        },
+
+        _update: function (e) {
+            if (!this._map) {
+                return;
+            }
+            // update the offset so we can correct for it later when we zoom
+            this._offset = this._map.containerPointToLayerPoint([0, 0]);
+
+            if (this._zooming) {
+                return;
+            }
+
+            var size = this.getSize(),
+                container = this._container,
+                gl = this._glMap,
+                offset = this._map.getSize().multiplyBy(this.options.padding),
+                topLeft = this._map.containerPointToLayerPoint([0, 0]).subtract(offset);
+
+            L.DomUtil.setPosition(container, topLeft);
+
+            this._transformGL(gl);
+
+            var x_round = Math.round(size.x), y_round = Math.round(size.y);
+
+            if (Math.round(gl.transform.width) !== x_round || Math.round(gl.transform.height) !== y_round) {
+                container.style.width  = x_round + 'px';
+                container.style.height = y_round + 'px';
+                if (gl._resize !== null && gl._resize !== undefined){
+                    gl._resize();
+                } else {
+                    gl.resize();
+                }
+            } else {
+                // older versions of mapbox-gl surfaced update publicly
+                if (gl._update !== null && gl._update !== undefined){
+                    gl._update();
+                } else {
+                    gl.update();
+                }
+            }
+        },
+
+        _transformGL: function (gl) {
+            var center = this._map.getCenter();
+
+            // gl.setView([center.lat, center.lng], this._map.getZoom() - 1, 0);
+            // calling setView directly causes sync issues because it uses requestAnimFrame
+
+            var tr = gl.transform;
+            tr.center = getMapboxGL().LngLat.convert([center.lng, center.lat]);
+            tr.zoom = this._map.getZoom() - 1;
+        },
+
+        // update the map constantly during a pinch zoom
+        _pinchZoom: function (e) {
+            this._glMap.jumpTo({
+                zoom: this._map.getZoom() - 1,
+                center: this._map.getCenter()
+            });
+        },
+
+        // borrowed from L.ImageOverlay
+        // https://github.com/Leaflet/Leaflet/blob/master/src/layer/ImageOverlay.js#L139-L144
+        _animateZoom: function (e) {
+            var scale = this._map.getZoomScale(e.zoom);
+            var padding = this._map.getSize().multiplyBy(this.options.padding * scale);
+            var viewHalf = this.getSize()._divideBy(2);
+            // corrections for padding (scaled), adapted from
+            // https://github.com/Leaflet/Leaflet/blob/master/src/map/Map.js#L1490-L1508
+            var topLeft = this._map.project(e.center, e.zoom)
+                ._subtract(viewHalf)
+                ._add(this._map._getMapPanePos()
+                .add(padding))._round();
+            var offset = this._map.project(this._map.getBounds().getNorthWest(), e.zoom)
+                ._subtract(topLeft);
+
+            L.DomUtil.setTransform(
+                this._glMap._actualCanvas,
+                offset.subtract(this._offset),
+                scale
+            );
+        },
+
+        _zoomStart: function (e) {
+            this._zooming = true;
+        },
+
+        _zoomEnd: function () {
+            var scale = this._map.getZoomScale(this._map.getZoom());
+
+            L.DomUtil.setTransform(
+                this._glMap._actualCanvas,
+                // https://github.com/mapbox/mapbox-gl-leaflet/pull/130
+                null,
+                scale
+            );
+
+            this._zooming = false;
+
+            this._update();
+        },
+
+        _transitionEnd: function (e) {
+            L.Util.requestAnimFrame(function () {
+                var zoom = this._map.getZoom();
+                var center = this._map.getCenter();
+                var offset = this._map.latLngToContainerPoint(
+                    this._map.getBounds().getNorthWest()
+                );
+
+                // reset the scale and offset
+                L.DomUtil.setTransform(this._glMap._actualCanvas, offset, 1);
+
+                // enable panning once the gl map is ready again
+                this._glMap.once('moveend', L.Util.bind(function () {
+                    this._zoomEnd();
+                }, this));
+
+                // update the map position
+                this._glMap.jumpTo({
+                    center: center,
+                    zoom: zoom - 1
+                });
+            }, this);
+        },
+
+        _resize: function (e) {
+            this._transitionEnd(e);
+        }
+    });
+
+    L.mapboxGL = function (options) {
+        return new L.MapboxGL(options);
+    };
+
+}));
+
+  </script>
+  <!-- Snapshot of scripts/app.js; live data is fetched on each page load. -->
+  <script>
+(function () {
+'use strict';
+
+var initialized = false;
+var dependencyChecks = 0;
+
+async function initTowerMapApp() {
+    if (initialized || !document.getElementById('map')) return;
+    initialized = true;
+    var loadingOverlay = document.getElementById('mapLoadOverlay');
+    var loadingFrame = document.getElementById('map').closest('.map-container');
+    if (loadingOverlay && loadingFrame) loadingFrame.appendChild(loadingOverlay);
+
+    var CONFIG = {"towers":[],"remains":[],"connections":[],"radius_by_type":{"Autonomous Surveillance Tower (AST)":{"Extended Range Sentry Tower":{"radii":[1.74],"opacities":[0.4]},"DEFAULT":{"radii":[1.74],"opacities":[0.4]}},"Remote Video Surveillance System (RVSS)":{"DEFAULT":{"radii":[3.0,5.0,7.5],"opacities":[0.2,0.3,0.4]}},"Integrated Fixed Tower (IFT)":{"DEFAULT":{"radii":[5.0,7.5],"opacities":[0.25,0.4]}},"DEFAULT":{"DEFAULT":{"radii":[5.0,7.5],"opacities":[0.25,0.4]}}},"tower_colors":{"Autonomous Surveillance Tower (AST)":"#00E676","Integrated Fixed Tower (IFT)":"#00E5FF","Remote Video Surveillance System (RVSS)":"#AA40FB","DEFAULT":"#888888"},"tower_types":["Autonomous Surveillance Tower (AST)","Integrated Fixed Tower (IFT)","Remote Video Surveillance System (RVSS)"],"remains_color":"#FF6D00","viewshed_color":"#FFE62A","in_range_color":"#1E88E5","in_range_dash":"8,8","viewshed_values":["sighted (all heights)","sighted (max height only)"],"caution_rules":[{"id":"timing","name":"Timing","label":"This match needs to be double-checked","verbose_label":"Additional vetting is needed to confirm the person died after the tower went up. We may be missing post-mortem-interval data, or the data we have is open-ended (skeletal remains with no upper bound on time since death), or the possible death window straddles the tower's installation date."},{"id":"distance","name":"Distance","label":"Only a match at the tower's longest surveillance distance","verbose_label":"These matches fall between the tower's conservative minimum range estimate and its maximum range estimate. The tower could plausibly see this far, but only at the upper end of its viewing capability. In the filtered view, this applies only to IFT towers (which have a 5-7.5 mi range); AST and RVSS use single-radius estimates."},{"id":"match_type","name":"Match type","label":"Line of sight only if the tower is operating at its highest expected height","verbose_label":"Line of sight to these matches exists only if the tower is operating at its maximum estimated height. If the tower is shorter than its tallest possible configuration, the line of sight may not actually exist."}]};
+
+    var LIVE_DATA_URL = '%%LIVE_DATA_URL_HERE%%';
+    async function loadLiveSheet() {
+        var controller = new AbortController();
+        var timeoutId = setTimeout(function () { controller.abort(); }, 15000);
+        try {
+            var response = await fetch(LIVE_DATA_URL, { signal: controller.signal });
+            if (!response.ok) throw new Error('sheet returned HTTP ' + response.status);
+            var text = (await response.text()).trim();
+            // The proxy returns Google Visualization JSONP. Parse its payload without executing it.
+            var wrapped = /^(?:\/\*O_o\*\/\s*)?[\w$.]+\s*\(([\s\S]*)\);?\s*$/.exec(text);
+            var json = JSON.parse(wrapped ? wrapped[1] : text);
+            if (!json || json.status !== 'ok') {
+                throw new Error('sheet returned status: ' + (json && json.status));
+            }
+            return json;
+        } finally {
+            clearTimeout(timeoutId);
+        }
+    }
+
+    function gvizJsonToRowObjects(json) {
+        if (!json.table || !Array.isArray(json.table.cols) || !Array.isArray(json.table.rows)) {
+            throw new Error('sheet returned an invalid table');
+        }
+        var headers = json.table.cols.map(function (c) { return (c.label || '').trim().toLowerCase(); });
+        ['tower ref', 'current tower type', 'tower latitude', 'tower longitude',
+         'remains tr case number', 'remains latitude', 'remains longitude', 'match type'].forEach(function (h) {
+            if (headers.indexOf(h) === -1) throw new Error('sheet is missing column: ' + h);
+        });
+        return json.table.rows.map(function (row) {
+            var obj = Object.create(null);
+            headers.forEach(function (h, i) {
+                if (!h) return;
+                var cell = (row.c || [])[i];
+                if (!cell || cell.v === null || cell.v === undefined) obj[h] = '';
+                else {
+                    // Display formatting may round coordinates or insert thousands separators.
+                    var date = /^Date\((\d+),(\d+),(\d+)/.exec(String(cell.v));
+                    obj[h] = date
+                        ? String(Number(date[2]) + 1).padStart(2, '0') + '/' +
+                          date[3].padStart(2, '0') + '/' + date[1]
+                        : String(cell.v).trim();
+                }
+            });
+            return obj;
+        });
+    }
+
+    function isoToUsDate(s) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec((s || '').trim());
+        if (!m) return s;
+        return m[2] + '/' + m[3] + '/' + m[1];
+    }
+
+    var TOWER_FIELDS = [
+        'current tower type', 'tower subcategory', 'tower latitude', 'tower longitude',
+        'tower first observed', 'tower last observed', 'in urban area',
+        'urban area nearby', 'urban check detail', 'be cautious', 'cautious detail'
+    ];
+    var REMAINS_FIELDS = [
+        'remains data source', 'remains latitude', 'remains longitude',
+        'date remains found', 'remains pmi', 'remains cause', 'remains skeletal note',
+        'remains name', 'remains sex', 'remains age'
+    ];
+    var MAX_HEIGHT_ONLY = 'sighted (max height only)';
+
+    function firstByKey(rows, keyField, fields, label) {
+        var first = Object.create(null), seen = Object.create(null);
+        rows.forEach(function (r) {
+            var key = r[keyField];
+            if (!(key in first)) first[key] = r;
+            var sig = fields.map(function (f) { return r[f]; }).join('␟');
+            if (!seen[key]) seen[key] = Object.create(null);
+            seen[key][sig] = true;
+        });
+        Object.keys(seen).forEach(function (key) {
+            var variants = Object.keys(seen[key]);
+            if (variants.length > 1) {
+                console.warn('Live sheet: ' + variants.length + ' conflicting versions of ' +
+                              label + ' "' + key + '" -- using the first one seen.');
+            }
+        });
+        return first;
+    }
+
+    function invalidRowReason(r) {
+        if (!r['tower ref']) return 'missing tower ref';
+        if (!validCoordinate(r['tower latitude'], 90) ||
+            !validCoordinate(r['tower longitude'], 180))
+            return 'missing/invalid tower coordinates';
+        if (!r['remains tr case number']) return 'missing remains case number';
+        if (!validCoordinate(r['remains latitude'], 90) ||
+            !validCoordinate(r['remains longitude'], 180))
+            return 'missing/invalid remains coordinates';
+        return null;
+    }
+
+    function validCoordinate(value, limit) {
+        return value !== undefined && value !== null && String(value).trim() !== '' &&
+            Number.isFinite(Number(value)) && Math.abs(Number(value)) <= limit;
+    }
+
+    function buildLiveConfigData(rows) {
+        rows = rows.filter(function (r) {
+            var reason = invalidRowReason(r);
+            if (reason) {
+                console.warn('Live sheet: skipping row (match id "' +
+                              (r['match id'] || '(no match id)') + '") -- ' + reason + '.');
+                return false;
+            }
+            return true;
+        });
+
+        var towerFirst = firstByKey(rows, 'tower ref', TOWER_FIELDS, 'tower');
+        var towers = Object.keys(towerFirst).map(function (ref) {
+            var r = towerFirst[ref];
+            return {
+                ref: ref,
+                lat: parseFloat(r['tower latitude']),
+                lon: parseFloat(r['tower longitude']),
+                type: r['current tower type'],
+                subtype: r['tower subcategory'],
+                in_urban_area: r['in urban area'],
+                urban_area_nearby: r['urban area nearby'],
+                urban_check_detail: r['urban check detail'],
+                cautious: r['be cautious'],
+                cautious_detail: r['cautious detail'],
+                build: isoToUsDate(r['tower first observed']),
+                last_observed: isoToUsDate(r['tower last observed'])
+            };
+        }).sort(function (a, b) { return a.ref < b.ref ? -1 : a.ref > b.ref ? 1 : 0; });
+
+        var remainsFirst = firstByKey(rows, 'remains tr case number', REMAINS_FIELDS, 'remains case');
+        var remains = Object.keys(remainsFirst).map(function (caseId) {
+            var r = remainsFirst[caseId];
+            return {
+                case_id: caseId,
+                lat: parseFloat(r['remains latitude']),
+                lon: parseFloat(r['remains longitude']),
+                data_source: r['remains data source'],
+                skeletal_note: r['remains skeletal note'],
+                date: isoToUsDate(r['date remains found']),
+                info: {
+                    'remains name': r['remains name'],
+                    'remains sex': r['remains sex'],
+                    'remains age': r['remains age'],
+                    'remains pmi': r['remains pmi'],
+                    'remains cause': r['remains cause']
+                }
+            };
+        }).sort(function (a, b) { return a.case_id < b.case_id ? -1 : a.case_id > b.case_id ? 1 : 0; });
+
+        var connections = rows.map(function (r) {
+            return {
+                tower_ref: r['tower ref'],
+                tower_type: r['current tower type'],
+                remains_case: r['remains tr case number'],
+                tower_lat: parseFloat(r['tower latitude']),
+                tower_lon: parseFloat(r['tower longitude']),
+                remains_lat: parseFloat(r['remains latitude']),
+                remains_lon: parseFloat(r['remains longitude']),
+                distance: r['distance (miles)'] !== '' && r['distance (miles)'] != null &&
+                    Number.isFinite(Number(r['distance (miles)'])) && Number(r['distance (miles)']) >= 0
+                    ? Number(r['distance (miles)']) : null,
+                cautions: r['match type'] === MAX_HEIGHT_ONLY ? ['match_type'] : [],
+                match_id: r['match id'],
+                match_type: r['match type'],
+                timing_vetting: r['timing vetting'],
+                distance_vetting: r['distance vetting'],
+                skeletal_note: r['remains skeletal note']
+            };
+        });
+
+        return { towers: towers, remains: remains, connections: connections };
+    }
+
+    try {
+        var liveJson = await loadLiveSheet();
+        var liveRows = gvizJsonToRowObjects(liveJson);
+        if (!liveRows.length) throw new Error('sheet returned no data rows');
+        var liveData = buildLiveConfigData(liveRows);
+        if (!liveData.connections.length) throw new Error('sheet returned no valid map records');
+        CONFIG.towers = liveData.towers;
+        CONFIG.remains = liveData.remains;
+        CONFIG.connections = liveData.connections;
+        console.log('Loaded live sheet data: ' + liveData.towers.length + ' towers, ' +
+                     liveData.remains.length + ' remains, ' +
+                     liveData.connections.length + ' connections.');
+    } catch (liveErr) {
+        console.error('Live sheet data unavailable; showing an empty map:', liveErr);
+    }
+
+    L.MapboxGL.prototype._transformGL = function (gl) {
+        var center = this._map.getCenter();
+        gl.jumpTo({
+            center: [center.lng, center.lat],
+            zoom: this._map.getZoom() - 1
+        });
+    };
+    
+    // Reproject vectors during zoom without changing other Leaflet maps on the page.
+    var TowerMapSVG = L.SVG.extend({
+        _onZoom: function () {
+            this._update();
+            for (var id in this._layers) {
+                this._layers[id]._project();
+                this._layers[id]._update();
+            }
+        }
+    });
+    var map = L.map('map', {
+        center: [30.685349707285887, -108.56945642387073],
+        crs: L.CRS.EPSG3857,
+        zoomSnap: 0.25,
+        zoom: 9,
+        zoomControl: true,
+        preferCanvas: false,
+        renderer: new TowerMapSVG()
+    });
+
+    map.attributionControl.setPrefix(
+        '<a href="https://leafletjs.com" title="A JavaScript library for interactive maps">Leaflet</a>'
+    );
+
+    var dataLats = CONFIG.towers.map(function (t) { return t.lat; })
+        .concat(CONFIG.remains.map(function (r) { return r.lat; }));
+    var dataLons = CONFIG.towers.map(function (t) { return t.lon; })
+        .concat(CONFIG.remains.map(function (r) { return r.lon; }));
+    // Keep a usable border-region view when the live data is unavailable.
+    var dataBounds = dataLats.length ? L.latLngBounds(
+        [Math.min.apply(null, dataLats), Math.min.apply(null, dataLons)],
+        [Math.max.apply(null, dataLats), Math.max.apply(null, dataLons)]
+    ) : L.latLngBounds([25.5, -117.5], [33.5, -97]);
+
+    map.invalidateSize();
+    var WIDE_BREAKPOINT = 1400;
+    var defaultPad = window.innerWidth >= WIDE_BREAKPOINT ? 0.04 : 0.1;
+    var defaultViewBounds = dataBounds.pad(defaultPad);
+    var initialPaddingTL = window.innerWidth <= 768 ? [10, 10] : [380, 20];
+    map.fitBounds(defaultViewBounds, {
+        paddingTopLeft: initialPaddingTL,
+        paddingBottomRight: [20, 20],
+        animate: false
+    });
+    if (window.innerWidth >= WIDE_BREAKPOINT) {
+        var fitZoom = map.getBoundsZoom(defaultViewBounds, false, [400, 40]);
+        var targetZoom = fitZoom + 0.175;
+        var swPoint = map.project(defaultViewBounds.getSouthWest(), targetZoom);
+        var nePoint = map.project(defaultViewBounds.getNorthEast(), targetZoom);
+        var paddingOffset = L.point(20, 20).subtract(L.point(initialPaddingTL)).divideBy(2);
+        var targetCenter = map.unproject(
+            swPoint.add(nePoint).divideBy(2).add(paddingOffset), targetZoom);
+        var origZoomSnap = map.options.zoomSnap;
+        map.options.zoomSnap = 0;
+        map.setView(targetCenter, targetZoom, { animate: false });
+        map.options.zoomSnap = origZoomSnap;
+    }
+
+    var ZOOM_OUT_ALLOWANCE = 0.5;
+    var initialDefaultZoom = map.getZoom();
+    function applyZoomFloor() {
+        var fitZoom = map.getBoundsZoom(defaultViewBounds, false);
+        map.setMinZoom(Math.max(0, Math.min(initialDefaultZoom, fitZoom) - ZOOM_OUT_ALLOWANCE));
+    }
+    applyZoomFloor();
+    var MAXBOUNDS_PAD_DESKTOP = 3, MAXBOUNDS_PAD_MOBILE = 12;
+    map.setMaxBounds(dataBounds.pad(MAXBOUNDS_PAD_DESKTOP));
+    map.options.maxBoundsViscosity = 1.0;
+    map.on('resize', applyZoomFloor);
+
+    var MILES_TO_METERS = 1609.34;
+
+    var towerMarkers = Object.create(null);
+    var remainsMarkers = Object.create(null);
+    var arcs = [];
+    var arcsByTower = Object.create(null);
+    var arcsByRemains = Object.create(null);
+    var arcsById = Object.create(null);
+    var radiusCircles = [];
+    var currentSelection = null;
+
+    var typeLabel = {
+        'Autonomous Surveillance Tower (AST)': 'AI & radar-enabled video tower (Anduril)',
+        'Integrated Fixed Tower (IFT)': 'Radar-enabled video tower (Elbit)',
+        'Remote Video Surveillance System (RVSS)': 'Video-enabled tower (General Dynamics)'
+    };
+    var typeSentenceLabel = {
+        'Autonomous Surveillance Tower (AST)': 'AI & radar-enabled video tower',
+        'Integrated Fixed Tower (IFT)': 'radar-enabled video tower',
+        'Remote Video Surveillance System (RVSS)': 'video-enabled tower'
+    };
+    var PEOPLE_PER_CASE = {
+        'Hidalgo_19-23145': 4,
+        'ValVerde_202200002788': 2,
+        'Hidalgo_20-44898': 2,
+        'Hidalgo_21-27053': 2,
+        'Hidalgo_21-31814': 2,
+        'Webb_2024000601': 2
+    };
+    function peopleInMatches(list) {
+        return list.reduce(function (total, a) {
+            return total + (PEOPLE_PER_CASE[a.remains_case] || 1);
+        }, 0);
+    }
+    var typeDescription = {
+        'Autonomous Surveillance Tower (AST)':
+            'Also known as <b>autonomous surveillance towers</b>, these towers automatically ' +
+            'detect and track people using AI. The towers shown were made by <b>Anduril</b> ' +
+            'and promise a range of <b>1.74 miles</b>, though other manufacturers are now ' +
+            'also involved in the program.',
+        'Integrated Fixed Tower (IFT)':
+            'Also known as<b> integrated fixed towers, </b>these towers are made ' +
+            'by <b>Elbit</b> and include both day and night cameras as well as ' +
+            'radar systems to detect movement. \n\nGovernment records indicate a ' +
+            'range of at least <b>five miles,</b> but the objective is for it to see ' +
+            'up to <b>7.5 miles.</b>',
+        'Remote Video Surveillance System (RVSS)':
+            'Also known as <b>remote video surveillance system</b> towers, their ' +
+            'surveillance equipment is managed and upgraded by <b>General Dynamics</b> ' +
+            'and includes day and night cameras.'
+    };
+    var REMAINS_LABEL = 'Human remains';
+    var CHECK_SVG =
+        '<svg width="10" height="8" viewBox="0 0 10 8" style="display:block;">' +
+          '<path d="M1 4L3.6 6.6L9 1" stroke="black" stroke-width="1.7" fill="none" ' +
+                'stroke-linecap="round" stroke-linejoin="round"/>' +
+        '</svg>';
+
+    var excludedTypes = Object.create(null);
+
+    function capitalizeFirst(s) {
+        return s.charAt(0).toUpperCase() + s.slice(1);
+    }
+
+    function formatSexDescriptor(sex) {
+        var lower = sex.toLowerCase();
+        if (lower === 'm') return 'Male';
+        if (lower === 'f') return 'Female';
+        return capitalizeFirst(sex);
+    }
+
+    function formatRemainsName(name) {
+        if (!name) return name;
+        if (name === 'No name or identity in records' ||
+            name === 'Tentatively identified' ||
+            name === 'Two tentative identifications') {
+            return 'Unidentified';
+        }
+        name = name.replace(/\s*#\d+\s*$/, '');
+        if (!name || name.indexOf(',') === -1) return name;
+        if (/\b(one|and|possible|unidentified|remains|body|found)\b/i.test(name)) return name;
+        var commaIdx = name.indexOf(',');
+        var last = name.slice(0, commaIdx).trim();
+        var first = name.slice(commaIdx + 1).trim();
+        return first ? (first + ' ' + last) : last;
+    }
+
+    function formatAgeDescriptor(age) {
+        if (!age || age.toLowerCase() === 'unknown') return null;
+        if (/^\d+$/.test(age)) return age + ' years old';
+        return age;
+    }
+
+    function typeVisible(type) { return !excludedTypes[type]; }
+    function arcVisible(a) { return typeVisible(a.tower_type); }
+    function arcPassesAll(a) {
+        if (!typeVisible(a.tower_type)) return false;
+        return true;
+    }
+
+    function isViewshedMatch(matchType) {
+        return CONFIG.viewshed_values.indexOf(matchType) !== -1;
+    }
+
+    function remainsActiveCount(cid) {
+        return (arcsByRemains[cid] || []).filter(arcPassesAll).length;
+    }
+
+    map.createPane('remainsPane');
+    map.getPane('remainsPane').style.zIndex = 595;
+    map.createPane('matchLinesPane');
+    map.getPane('matchLinesPane').style.zIndex = 598;
+    map.createPane('selectedRemainsPane');
+    map.getPane('selectedRemainsPane').style.zIndex = 605;
+    map.createPane('selectedTowerPane');
+    map.getPane('selectedTowerPane').style.zIndex = 620;
+
+    ['remainsPane', 'matchLinesPane', 'selectedRemainsPane'].forEach(function (pane) {
+        map._paneRenderers[pane] = new TowerMapSVG({ pane: pane });
+    });
+    var towerDataByRef = Object.create(null);
+    CONFIG.towers.forEach(function (tower) { towerDataByRef[tower.ref] = tower; });
+    var remainsDataByCase = Object.create(null);
+    CONFIG.remains.forEach(function (remains) { remainsDataByCase[remains.case_id] = remains; });
+
+    CONFIG.connections.forEach(function (c) {
+        var tower = towerDataByRef[c.tower_ref];
+        var remains = remainsDataByCase[c.remains_case];
+        c.tower_type = tower.type;
+        c.tower_lat = tower.lat;
+        c.tower_lon = tower.lon;
+        c.remains_lat = remains.lat;
+        c.remains_lon = remains.lon;
+        c.skeletal_note = remains.skeletal_note;
+        var viewshed = isViewshedMatch(c.match_type);
+        var color = viewshed ? CONFIG.viewshed_color : CONFIG.in_range_color;
+        var dash  = viewshed ? null : CONFIG.in_range_dash;
+
+        var latlngs = [[c.tower_lat, c.tower_lon], [c.remains_lat, c.remains_lon]];
+
+        var hitPoly = L.polyline(latlngs, {
+            color: color, weight: 18, opacity: 0, interactive: true, pane: 'matchLinesPane'
+        });
+
+        var poly = L.polyline(
+            latlngs,
+            { color: color, weight: 3, opacity: 0, dashArray: dash, interactive: false,
+              pane: 'matchLinesPane', className: 'match-line' }
+        );
+
+        var arc = {
+            id: arcs.length,
+            poly: poly,
+            hitPoly: hitPoly,
+            tower_ref: c.tower_ref,
+            tower_type: c.tower_type,
+            tower_lat: c.tower_lat,
+            tower_lon: c.tower_lon,
+            remains_case: c.remains_case,
+            remains_lat: c.remains_lat,
+            remains_lon: c.remains_lon,
+            distance: c.distance,
+            match_type: c.match_type,
+            viewshed: viewshed,
+            timing_vetting: c.timing_vetting || '',
+            distance_vetting: c.distance_vetting || '',
+            cautions: c.cautions || [],
+            skeletal_note: c.skeletal_note || '',
+        };
+        hitPoly.on('click', function (e) {
+            L.DomEvent.stopPropagation(e);
+            selectConnection(arc.id);
+        });
+        arcs.push(arc);
+        arcsById[arc.id] = arc;
+        (arcsByTower[c.tower_ref]    = arcsByTower[c.tower_ref]    || []).push(arc);
+        (arcsByRemains[c.remains_case] = arcsByRemains[c.remains_case] || []).push(arc);
+    });
+
+    function showArc(a) {
+        if (!map.hasLayer(a.hitPoly)) a.hitPoly.addTo(map);
+        if (!map.hasLayer(a.poly)) {
+            a.poly.setStyle({ opacity: 0 });
+            a.poly.addTo(map);
+            requestAnimationFrame(function () { a.poly.setStyle({ opacity: 0.85 }); });
+        }
+    }
+    function hideAllArcs() {
+        arcs.forEach(function (a) {
+            if (map.hasLayer(a.poly)) map.removeLayer(a.poly);
+            if (map.hasLayer(a.hitPoly)) map.removeLayer(a.hitPoly);
+        });
+    }
+
+    function darkenColor(hex, factor) {
+        var h = hex.replace('#', '');
+        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        function clamp(v) { return Math.max(0, Math.min(255, v)); }
+        function toHex(v) { var s = clamp(v).toString(16); return s.length === 1 ? '0' + s : s; }
+        return '#' +
+            toHex(Math.round(parseInt(h.substr(0, 2), 16) * factor)) +
+            toHex(Math.round(parseInt(h.substr(2, 2), 16) * factor)) +
+            toHex(Math.round(parseInt(h.substr(4, 2), 16) * factor));
+    }
+    var STROKE_DARKEN_FACTOR = 0.6;
+    var TOWER_DIM_FILL_OPACITY = 0.25;
+    var REMAINS_DIM_FILL_OPACITY = 0.25;
+
+    function makeTowerIcon(color) {
+        var maxPx = Math.round(TOWER_SIZE.max * 2.7);
+        var strokeColor = darkenColor(color, STROKE_DARKEN_FACTOR);
+        var html =
+            '<svg class="tower-icon-svg" width="' + maxPx + '" ' +
+                 'height="' + maxPx + '" viewBox="0 0 20 20" ' +
+                 'style="display:block;overflow:visible;">' +
+              '<polygon class="tower-icon-poly" points="10,2 16,18 4,18" fill="' + color +
+                       '" stroke="' + strokeColor +
+                       '" stroke-width="1" stroke-linejoin="round"/>' +
+            '</svg>';
+        return L.divIcon({
+            html: html,
+            className: 'tower-icon',
+            iconSize: [maxPx, maxPx],
+            iconAnchor: [maxPx / 2, maxPx / 2],
+        });
+    }
+    function applyTowerVisualState(marker, size, dim) {
+        var el = marker._icon;
+        if (!el) return false;
+        var svg = el.querySelector('.tower-icon-svg');
+        var poly = el.querySelector('.tower-icon-poly');
+        if (!svg || !poly) return false;
+        svg.style.transform = 'scale(' + (size / TOWER_SIZE.max) + ')';
+        poly.setAttribute('fill-opacity', dim ? TOWER_DIM_FILL_OPACITY : 1);
+        return true;
+    }
+
+    // Sheet text is data, including when used in HTML attributes.
+    function escapeHtml(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character];
+        });
+    }
+
+    function skeletalNoteHtml(o) {
+        if (!o.skeletal_note) return '';
+        return '<div style="font-size:12px;line-height:16px;">' +
+                 escapeHtml(o.skeletal_note) +
+               '</div>';
+    }
+
+    function towerLocationNotesHtml(t) {
+        var urban = escapeHtml(t.urban_check_detail);
+        var caution = escapeHtml(t.cautious_detail);
+        if (!urban && !caution) return '';
+        var first = urban || caution;
+        var second = (urban && caution) ? caution : '';
+        return '<div style="font-size:12px;line-height:16px;color:#222;">' +
+                 '<b>Notes about location:</b> ' + first +
+                 (second ? '<br><br>' + second : '') +
+               '</div>';
+    }
+
+    function towerHeadHtml(t) {
+        var list = arcsByTower[t.ref] || [];
+        var sentenceLabel = escapeHtml(typeSentenceLabel[t.type] || typeLabel[t.type] || t.type);
+        var DISPLAY_MEDIUM = 'font-family:Arial, sans-serif;' +
+                              'font-weight:600;color:#222;';
+        var DISPLAY_ROMAN_MUTED = 'font-family:Arial, sans-serif;' +
+                                   'font-weight:400;color:#999;';
+        var peopleCount = peopleInMatches(list);
+        var personWord = peopleCount === 1 ? 'person' : 'people';
+        var sentenceHtml =
+            '<span style="' + DISPLAY_ROMAN_MUTED + '">The remains of </span>' +
+            '<span style="' + DISPLAY_MEDIUM + '">' + peopleCount + ' ' + personWord + '</span>' +
+            '<span style="' + DISPLAY_ROMAN_MUTED + '"> were found within range of this</span>' +
+            '<span style="' + DISPLAY_MEDIUM + '"> ' + sentenceLabel + '.</span>';
+
+        var desc = typeDescription[t.type];
+        var descHtml = desc
+            ? '<div style="font-size:12px;line-height:16px;color:#222;">' +
+                desc.replace(/\n\n/g, '<br><br>') +
+              '</div>'
+            : '';
+        var aboutHtml = desc
+            ? '<div style="font-size:12px;line-height:16px;color:#222;font-weight:700;">' +
+                'About ' + sentenceLabel.replace(/ tower$/, ' towers') +
+              '</div>'
+            : '';
+
+        var fieldsHtml =
+            '<b>First observed on satellite imagery:</b> ' + escapeHtml(t.build || 'Unknown') +
+            (t.last_observed
+              ? '<br><b>Last documented presence:</b> ' + escapeHtml(t.last_observed)
+              : '');
+        var notesHtml = towerLocationNotesHtml(t);
+
+        return '<div style="display:inline-block;background:#000;color:#fff;' +
+                            'font-family:Roboto, monospace;font-size:12px;' +
+                            'text-transform:uppercase;padding:4px 8px;">' +
+                 escapeHtml(spacedTowerLabel(t.ref)) +
+               '</div>' +
+               '<div style="height:8px;"></div>' +
+               '<div style="font-size:20px;line-height:120%;">' + sentenceHtml + '</div>' +
+               '<div style="height:8px;"></div>' +
+               '<hr style="margin:8px 0;border:none;border-top:1px solid #999;">' +
+               '<div style="height:8px;"></div>' +
+               fieldsHtml +
+               (notesHtml ? '<div style="height:8px;"></div>' + notesHtml : '') +
+               (desc
+                 ? '<div style="height:8px;"></div>' +
+                   '<hr style="margin:8px 0;border:none;border-top:1px solid #999;">' +
+                   '<div style="height:8px;"></div>' + aboutHtml +
+                   '<div style="height:4px;"></div>' + descHtml
+                 : '');
+    }
+
+    function towerDetailHtml(t) {
+        return towerHeadHtml(t);
+    }
+
+    var REMAINS_SIZE = {min: 9, mid: 12, max: 15};
+    var TOWER_SIZE    = {min: 12, mid: 16, max: 20};
+
+    function zoomTierSize(sizes) {
+        var fitZoom = map.getBoundsZoom(defaultViewBounds, false);
+        return map.getZoom() > fitZoom ? sizes.mid : sizes.min;
+    }
+    function remainsRadiusFor(caseId) {
+        if (currentSelection) {
+            if (currentSelection.type === 'remains' && currentSelection.id === caseId) {
+                return REMAINS_SIZE.max;
+            }
+            if (currentSelection.type === 'connection') {
+                var arc = arcsById[currentSelection.id];
+                if (arc && arc.remains_case === caseId) return REMAINS_SIZE.max;
+            }
+        }
+        return zoomTierSize(REMAINS_SIZE);
+    }
+    function towerSizeFor(ref) {
+        if (currentSelection) {
+            if (currentSelection.type === 'tower' && currentSelection.id === ref) {
+                return TOWER_SIZE.max;
+            }
+            if (currentSelection.type === 'connection') {
+                var arc = arcsById[currentSelection.id];
+                if (arc && arc.tower_ref === ref) return TOWER_SIZE.max;
+            }
+        }
+        return zoomTierSize(TOWER_SIZE);
+    }
+    var TOWER_SELECTED_Z_BOOST = 1000000;
+    function setMarkerPane(marker, defaultPane, paneName) {
+        var currentPane = marker.options.pane || defaultPane;
+        if (currentPane === paneName) return false;
+        var wasOnMap = map.hasLayer(marker);
+        if (wasOnMap) map.removeLayer(marker);
+        marker.options.pane = paneName;
+        if (wasOnMap) marker.addTo(map);
+        return true; // a fresh DOM element now backs this marker
+    }
+    function updateAllMarkerSizes() {
+        Object.keys(remainsMarkers).forEach(function (cid) {
+            var entry = remainsMarkers[cid];
+            var newRadius = remainsRadiusFor(cid);
+            var isSelected = newRadius === REMAINS_SIZE.max;
+            var newOpacity = entry.bright ? 0.9 : REMAINS_DIM_FILL_OPACITY;
+            var paneChanged = setMarkerPane(entry.marker, 'remainsPane',
+                                             isSelected ? 'selectedRemainsPane' : 'remainsPane');
+            if (paneChanged || entry._radius !== newRadius) {
+                entry.marker.setRadius(newRadius);
+                entry._radius = newRadius;
+            }
+            if (paneChanged || entry._opacity !== newOpacity) {
+                entry.marker.setStyle({ fillOpacity: newOpacity, opacity: 1 });
+                entry._opacity = newOpacity;
+            }
+            if (isSelected) entry.marker.bringToFront();
+        });
+        Object.keys(towerMarkers).forEach(function (ref) {
+            var entry = towerMarkers[ref];
+            var newSize = towerSizeFor(ref);
+            var isSelected = newSize === TOWER_SIZE.max;
+            var paneChanged = setMarkerPane(entry.marker, 'markerPane',
+                                             isSelected ? 'selectedTowerPane' : 'markerPane');
+            if (paneChanged || entry.size !== newSize || entry._iconBright !== entry.bright) {
+                if (applyTowerVisualState(entry.marker, newSize, !entry.bright)) {
+                    entry._iconBright = entry.bright;
+                }
+            }
+            entry.size = newSize;
+            entry.marker.setZIndexOffset(
+                isSelected ? TOWER_SELECTED_Z_BOOST : towerZIndexOffset(entry.data.type)
+            );
+        });
+    }
+    map.on('zoomend', updateAllMarkerSizes);
+
+    function trimEndpointToMarkerEdge(fromLatLng, toLatLng, radiusPx) {
+        if (!radiusPx) return toLatLng;
+        var fromPt = map.latLngToLayerPoint(fromLatLng);
+        var toPt = map.latLngToLayerPoint(toLatLng);
+        var dx = fromPt.x - toPt.x, dy = fromPt.y - toPt.y;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist <= radiusPx) return toLatLng;
+        var t = radiusPx / dist;
+        return map.layerPointToLatLng(L.point(toPt.x + dx * t, toPt.y + dy * t));
+    }
+    function updateArcGeometry(a) {
+        var rentry = remainsMarkers[a.remains_case];
+        var remainsRadiusPx = rentry ? rentry.marker.getRadius() : 0;
+        var towerLatLng = L.latLng(a.tower_lat, a.tower_lon);
+        var remainsLatLng = L.latLng(a.remains_lat, a.remains_lon);
+        var trimmedRemains = trimEndpointToMarkerEdge(towerLatLng, remainsLatLng, remainsRadiusPx);
+        var latlngs = [towerLatLng, trimmedRemains];
+        a.poly.setLatLngs(latlngs);
+        a.hitPoly.setLatLngs(latlngs);
+    }
+    function updateVisibleArcGeometry() {
+        arcs.forEach(function (a) {
+            if (map.hasLayer(a.poly)) updateArcGeometry(a);
+        });
+    }
+    map.on('zoomend', updateVisibleArcGeometry);
+
+    var TOWER_TYPE_Z_OFFSET = {};
+    (function () {
+        var STEP = 100000;
+        CONFIG.tower_types.forEach(function (type, i) {
+            TOWER_TYPE_Z_OFFSET[type] = (CONFIG.tower_types.length - i) * STEP;
+        });
+    })();
+    function towerZIndexOffset(type) {
+        return TOWER_TYPE_Z_OFFSET[type] || 0;
+    }
+
+    CONFIG.towers.forEach(function (t) {
+        var color = CONFIG.tower_colors[t.type] || CONFIG.tower_colors.DEFAULT;
+        var size = TOWER_SIZE.min;
+
+        var marker = L.marker([t.lat, t.lon], {
+            icon: makeTowerIcon(color),
+            riseOnHover: true,
+            zIndexOffset: towerZIndexOffset(t.type),
+        }).addTo(map);
+        applyTowerVisualState(marker, size, false);
+
+        marker.on('click', function (e) {
+            L.DomEvent.stopPropagation(e);
+            selectTower(t.ref);
+        });
+
+        towerMarkers[t.ref] = { marker: marker, data: t, size: size, color: color, bright: true };
+    });
+
+    function remainsHeadHtml(r) {
+        var allArcs = arcsByRemains[r.case_id] || [];
+        var visibleCount = allArcs.filter(arcVisible).length;
+
+        var info = r.info || {};
+        var name = formatRemainsName(info['remains name']);
+        var sex  = info['remains sex'];
+        var age  = info['remains age'];
+
+        function pmiHtml(pmi) {
+            if (!pmi) return '<b>Post-mortem interval:</b> Unknown<br>';
+            if (/\d/.test(pmi)) {
+                return '<b>Post-mortem interval:</b> ' + escapeHtml(pmi) + '<br>';
+            }
+            return '<b>Postmortem interval:</b> Unknown (<b>Condition when found:</b> ' +
+                   escapeHtml(pmi) + ')<br>';
+        }
+
+        var hasName = !!name && !/unidentified/i.test(name);
+        var subject = hasName ? name : 'Unidentified human remains';
+        var verb = hasName ? 'was found' : 'were found';
+
+        var ageSexParen = '';
+        if (hasName) {
+            var ageDesc = formatAgeDescriptor(age);
+            if (ageDesc && /^undetermined$/i.test(ageDesc)) ageDesc = null;
+            var bareAge = ageDesc ? ageDesc.replace(/ years old$/, '') : null;
+            var sexDesc = sex ? formatSexDescriptor(sex).toLowerCase() : null;
+            if (bareAge && sexDesc) ageSexParen = ' (' + bareAge + ', ' + sexDesc + ')';
+            else if (sexDesc) ageSexParen = ' (' + sexDesc + ')';
+            else if (bareAge) ageSexParen = ' (' + bareAge + ')';
+        }
+
+        var DISPLAY_MEDIUM = 'font-family:Arial, sans-serif;' +
+                              'font-weight:600;color:#222;';
+        var DISPLAY_ROMAN_MUTED = 'font-family:Arial, sans-serif;' +
+                                   'font-weight:400;color:#888;';
+        var towerWord = visibleCount === 1 ? 'tower' : 'towers';
+        var sentenceHtml =
+            '<span style="' + DISPLAY_MEDIUM + '">' + escapeHtml(subject + ageSexParen) + ' </span>' +
+            '<span style="' + DISPLAY_ROMAN_MUTED + '">' + verb + ' near </span>' +
+            '<span style="' + DISPLAY_MEDIUM + '">' + visibleCount + ' ' + towerWord + '.</span>';
+
+        var html = '<div style="font-size:20px;line-height:120%;">' + sentenceHtml + '</div>' +
+                    '<div style="height:8px;"></div>' +
+                    '<hr style="margin:8px 0;border:none;border-top:1px solid #999;">';
+
+        html += (r.date ? '<b>Date found:</b> ' + escapeHtml(r.date) + '<br>' : '') +
+                pmiHtml(info['remains pmi']) +
+                '<b>Cause of death:</b> ' + escapeHtml(info['remains cause'] || 'Unknown') + '<br>' +
+                '<b>Remains ID:</b> ' + escapeHtml(r.case_id);
+
+        var skeletal = skeletalNoteHtml(r);
+        if (skeletal) {
+            html += '<div style="height:6px;"></div>' + skeletal;
+        }
+
+        return html;
+    }
+
+    function remainsDetailHtml(r) {
+        return remainsHeadHtml(r);
+    }
+
+    function spacedTowerLabel(ref) {
+        return ref.replace(/^(Tower)(\d+)/, '$1 $2');
+    }
+
+    function connectionHeadHtml(arc) {
+        var rentry = remainsMarkers[arc.remains_case];
+        var info = (rentry && rentry.data.info) || {};
+        var rawName = formatRemainsName(info['remains name']);
+        var hasName = !!rawName && !/unidentified/i.test(rawName);
+        var subject = hasName ? rawName : 'Unidentified human remains';
+        var verb = hasName ? 'was found' : 'were found';
+        var distMiles = (arc.distance !== null && arc.distance !== undefined)
+            ? arc.distance.toFixed(2) : null;
+
+        var DISPLAY_MEDIUM = 'font-family:Arial, sans-serif;' +
+                              'font-weight:600;color:#222;';
+        var DISPLAY_ROMAN_MUTED = 'font-family:Arial, sans-serif;' +
+                                   'font-weight:400;color:#888;';
+        var subjectSpan = '<span class="reselect-remains" data-case="' + escapeHtml(arc.remains_case) + '" ' +
+                           'style="' + DISPLAY_MEDIUM + '">' + escapeHtml(subject) + '</span>';
+        var towerSpan = '<span class="reselect-tower" data-ref="' + escapeHtml(arc.tower_ref) + '" ' +
+                         'style="' + DISPLAY_MEDIUM + '">' +
+                           escapeHtml(spacedTowerLabel(arc.tower_ref)) +
+                         '</span>';
+        var sentenceHtml;
+        if (distMiles !== null) {
+            sentenceHtml =
+                subjectSpan +
+                ' <span style="' + DISPLAY_ROMAN_MUTED + '">' + verb + '</span>' +
+                ' <span style="' + DISPLAY_MEDIUM + '">' + distMiles + ' miles</span>' +
+                ' <span style="' + DISPLAY_ROMAN_MUTED + '">from</span> ' +
+                towerSpan +
+                '<span style="' + DISPLAY_ROMAN_MUTED + '">.</span>';
+        } else {
+            sentenceHtml =
+                subjectSpan +
+                ' <span style="' + DISPLAY_ROMAN_MUTED + '">' + verb + ' near</span> ' +
+                towerSpan +
+                '<span style="' + DISPLAY_ROMAN_MUTED + '">.</span>';
+        }
+        var body =
+              '<div style="font-size:20px;line-height:120%;">' +
+                sentenceHtml +
+              '</div>' +
+              '<div style="height:8px;"></div>' +
+              '<b>Tower type:</b> ' + escapeHtml(typeLabel[arc.tower_type] || arc.tower_type) + '<br>' +
+              '<b>Remains ID:</b> ' + escapeHtml(arc.remains_case);
+
+        var skeletal = skeletalNoteHtml(arc);
+        if (skeletal) {
+            body += '<div style="height:6px;"></div>' + skeletal;
+        }
+
+        return body;
+    }
+
+    function connectionDetailHtml(arc) {
+        return connectionHeadHtml(arc);
+    }
+
+    CONFIG.remains.forEach(function (r) {
+        var marker = L.circleMarker([r.lat, r.lon], {
+            radius: REMAINS_SIZE.min,
+            fillColor: CONFIG.remains_color, color: darkenColor(CONFIG.remains_color, STROKE_DARKEN_FACTOR), weight: 1,
+            opacity: 1, fillOpacity: 0.9,
+            pane: 'remainsPane',
+            className: 'remains-circle',
+        }).addTo(map);
+
+        marker.on('click', function (e) {
+            L.DomEvent.stopPropagation(e);
+            selectRemains(r.case_id);
+        });
+
+        remainsMarkers[r.case_id] = { marker: marker, data: r };
+    });
+    updateAllMarkerSizes();
+
+    function clearRadiusCircles() {
+        radiusCircles.forEach(function (c) { map.removeLayer(c); });
+        radiusCircles = [];
+        clearViewshedMask();
+    }
+
+    function lookupRadii(type, subtype) {
+        var typeBucket = CONFIG.radius_by_type[type];
+        if (typeBucket) {
+            if (subtype && typeBucket[subtype]) return typeBucket[subtype];
+            if (typeBucket.DEFAULT) return typeBucket.DEFAULT;
+        }
+        return CONFIG.radius_by_type.DEFAULT.DEFAULT;
+    }
+
+    function circlePolygonPoints(lat, lon, radiusMeters, numPoints) {
+        var R = 6371000;
+        var latRad = lat * Math.PI / 180, lonRad = lon * Math.PI / 180;
+        var angularDist = radiusMeters / R;
+        var points = [];
+        for (var i = 0; i < numPoints; i++) {
+            var bearing = (i / numPoints) * 2 * Math.PI;
+            var destLat = Math.asin(
+                Math.sin(latRad) * Math.cos(angularDist) +
+                Math.cos(latRad) * Math.sin(angularDist) * Math.cos(bearing));
+            var destLon = lonRad + Math.atan2(
+                Math.sin(bearing) * Math.sin(angularDist) * Math.cos(latRad),
+                Math.cos(angularDist) - Math.sin(latRad) * Math.sin(destLat));
+            points.push([destLat * 180 / Math.PI, destLon * 180 / Math.PI]);
+        }
+        return points;
+    }
+
+    var viewshedMaskLayers = [];
+    function clearViewshedMask() {
+        viewshedMaskLayers.forEach(function (l) { map.removeLayer(l); });
+        viewshedMaskLayers = [];
+    }
+    function buildViewshedMask(tower, radiiInfo) {
+        clearViewshedMask();
+        var radii = (radiiInfo.radii || []).filter(function (r) { return !!r; });
+        if (!radii.length) return;
+        var opacities = radiiInfo.opacities || [];
+        var BIG_DEGREES = 15;
+        var outerRing = [
+            [tower.lat - BIG_DEGREES, tower.lon - BIG_DEGREES],
+            [tower.lat - BIG_DEGREES, tower.lon + BIG_DEGREES],
+            [tower.lat + BIG_DEGREES, tower.lon + BIG_DEGREES],
+            [tower.lat + BIG_DEGREES, tower.lon - BIG_DEGREES],
+        ];
+        for (var i = radii.length - 1; i >= 0; i--) {
+            var opacity = opacities[i] != null ? opacities[i] : 0.35;
+            var hole = circlePolygonPoints(tower.lat, tower.lon, radii[i] * MILES_TO_METERS, 96);
+            var ring = (i === radii.length - 1)
+                ? outerRing
+                : circlePolygonPoints(tower.lat, tower.lon, radii[i + 1] * MILES_TO_METERS, 96);
+            var maskLayer = L.polygon([ring, hole], {
+                stroke: false, fillColor: '#000', fillOpacity: 0, interactive: false,
+                className: 'viewshed-mask',
+            }).addTo(map);
+            viewshedMaskLayers.push(maskLayer);
+            (function (layer, targetOpacity) {
+                requestAnimationFrame(function () { layer.setStyle({ fillOpacity: targetOpacity }); });
+            })(maskLayer, opacity);
+        }
+    }
+
+    function drawRadiusCircles(tower) {
+        clearRadiusCircles();
+        var radiiInfo = lookupRadii(tower.type, tower.subtype);
+
+        buildViewshedMask(tower, radiiInfo);
+
+        (radiiInfo.radii || []).forEach(function (r) {
+            if (!r) return;
+            radiusCircles.push(L.circle([tower.lat, tower.lon], {
+                radius: r * MILES_TO_METERS,
+                stroke: false, fillColor: '#000',
+                fillOpacity: tower.type === 'Autonomous Surveillance Tower (AST)' ? 0.25 : 0,
+                interactive: false,
+            }).addTo(map));
+        });
+    }
+
+    function styleTower(entry, bright) {
+        entry.bright = bright;
+    }
+    function styleRemains(entry, bright) {
+        entry.bright = bright;
+    }
+
+    var CLICK_ZOOM = 11;
+    function visibleMapInsetLeft() {
+        if (mobileMql && mobileMql.matches) return 0;
+        var panel = leftPanelControl && leftPanelControl.getContainer();
+        if (!panel || !panel.offsetWidth) return 0;
+        if (window.getComputedStyle(panel).display === 'none') return 0;
+        var frameLeft = map.getContainer().getBoundingClientRect().left;
+        return Math.max(0, panel.getBoundingClientRect().right - frameLeft);
+    }
+    function flyToLatLon(lat, lon) {
+        var zoom = Math.max(map.getZoom(), CLICK_ZOOM);
+        var target = L.latLng(lat, lon);
+        if (mobileMql && mobileMql.matches && drawerHeight) {
+            target = map.unproject(
+                map.project(target, zoom).add(L.point(0, drawerHeight / 2)), zoom);
+        } else {
+            var panelInset = visibleMapInsetLeft();
+            if (panelInset) {
+                target = map.unproject(
+                    map.project(target, zoom).subtract(
+                        L.point(panelInset / 2, 0)), zoom);
+            }
+        }
+        if (zoom !== map.getZoom()) {
+            map.flyTo(target, zoom, { duration: 0.6 });
+        } else {
+            map.panTo(target, { duration: 0.6, easeLinearity: 0.25 });
+        }
+    }
+
+    function selectTower(ref) {
+        currentSelection = { type: 'tower', id: ref };
+        var tower = towerMarkers[ref].data;
+        flyToLatLon(tower.lat, tower.lon);
+        var connected = {};
+        hideAllArcs();
+        (arcsByTower[ref] || []).forEach(function (a) {
+            if (!arcPassesAll(a)) return;
+            showArc(a);
+            connected[a.remains_case] = true;
+        });
+        Object.keys(towerMarkers).forEach(function (r) {
+            styleTower(towerMarkers[r], r === ref);
+        });
+        Object.keys(remainsMarkers).forEach(function (c) {
+            styleRemains(remainsMarkers[c], !!connected[c]);
+        });
+        drawRadiusCircles(tower);
+        updateAllMarkerSizes();
+        updateVisibleArcGeometry();
+    }
+
+    function selectRemains(caseId) {
+        currentSelection = { type: 'remains', id: caseId };
+        flyToLatLon(remainsMarkers[caseId].data.lat, remainsMarkers[caseId].data.lon);
+        var connected = {};
+        hideAllArcs();
+        (arcsByRemains[caseId] || []).forEach(function (a) {
+            if (!arcPassesAll(a)) return;
+            showArc(a);
+            connected[a.tower_ref] = true;
+        });
+        Object.keys(remainsMarkers).forEach(function (c) {
+            styleRemains(remainsMarkers[c], c === caseId);
+        });
+        Object.keys(towerMarkers).forEach(function (r) {
+            styleTower(towerMarkers[r], !!connected[r]);
+        });
+        clearRadiusCircles();
+        updateAllMarkerSizes();
+        updateVisibleArcGeometry();
+    }
+
+    function selectConnection(id) {
+        var arc = arcsById[id];
+        if (!arc) return;
+        currentSelection = { type: 'connection', id: id };
+        flyToLatLon(
+            (arc.tower_lat + arc.remains_lat) / 2,
+            (arc.tower_lon + arc.remains_lon) / 2
+        );
+        hideAllArcs();
+        showArc(arc);
+        Object.keys(towerMarkers).forEach(function (r) {
+            styleTower(towerMarkers[r], r === arc.tower_ref);
+        });
+        Object.keys(remainsMarkers).forEach(function (c) {
+            styleRemains(remainsMarkers[c], c === arc.remains_case);
+        });
+        clearRadiusCircles();
+        updateAllMarkerSizes();
+        updateVisibleArcGeometry();
+    }
+
+    function resetSelection() {
+        currentSelection = null;
+        hideAllArcs();
+        map.closePopup();
+        Object.keys(towerMarkers).forEach(function (r) {
+            styleTower(towerMarkers[r], true);
+        });
+        Object.keys(remainsMarkers).forEach(function (c) {
+            styleRemains(remainsMarkers[c], true);
+        });
+        clearRadiusCircles();
+        updateAllMarkerSizes();
+    }
+
+    var CONNECTION_LEGEND_COPY = {
+        header: 'Assessed visibility over terrain',
+        viewshed: 'Clear',
+        blindSpot: 'Obstructed'
+    };
+
+    function towerActiveCount(ref) {
+        return (arcsByTower[ref] || []).filter(arcPassesAll).length;
+    }
+
+    function revealMap() {
+        var overlay = document.getElementById('mapLoadOverlay');
+        if (!overlay) return;
+        overlay.style.opacity = '0';
+        setTimeout(function () { overlay.remove(); }, 400);
+    }
+    setTimeout(revealMap, 10000);
+
+    // Fonts for the map's own place labels (cities, towns, states and countries).
+    //
+    // Each entry is a Mapbox "font stack": the first font is used wherever it has a glyph, and
+    // later fonts supply any characters the first one lacks. Every font named here must be
+    // available to your Mapbox access token, or these labels will not render. The fonts below
+    // are provided by Mapbox's public font library, so they work with any token.
+    var LABEL_FONTS = {
+        roman:  ['Roboto Regular', 'Arial Unicode MS Regular'],
+        medium: ['Roboto Medium',  'Arial Unicode MS Bold'],
+        bold:   ['Roboto Bold',    'Arial Unicode MS Bold']
+    };
+
+    var mapboxLayer = L.mapboxGL({
+        accessToken: '%%YOUR_MAPBOX_ACCESS_TOKEN_HERE%%',
+        style: '%%YOUR_MAPBOX_STYLE_URL_HERE%%',
+        attribution: '&copy; <a href="https://www.mapbox.com/about/maps/">Mapbox</a>',
+    });
+
+    mapboxLayer.addTo(map);
+
+    mapboxLayer.getMapboxMap().once('load', function () {
+        mapboxLayer.getMapboxMap().setProjection('mercator');
+    });
+
+    function addCustomPlaceLabels() {
+        var glMap = mapboxLayer.getMapboxMap();
+
+        glMap.addSource('custom-place-labels', {
+            type: 'vector',
+            url: 'mapbox://mapbox.mapbox-streets-v8'
+        });
+
+        var ROMAN = LABEL_FONTS.roman;
+        var MEDIUM = LABEL_FONTS.medium;
+        var BOLD = LABEL_FONTS.bold;
+        var nameField = ['coalesce', ['get', 'name_en'], ['get', 'name']];
+        var LETTER_SPACING = 0.05;
+
+        var layers = [
+            {
+                id: 'custom-settlement-major-label',
+                sourceLayer: 'place_label',
+                minzoom: 2, maxzoom: 15,
+                filter: ['all',
+                    ['<=', ['get', 'filterrank'], 3],
+                    ['match', ['get', 'class'], ['settlement', 'disputed_settlement'], true, false],
+                    ['step', ['zoom'], false,
+                        2, ['<=', ['get', 'symbolrank'], 6],
+                        4, ['<', ['get', 'symbolrank'], 7],
+                        6, ['<', ['get', 'symbolrank'], 8],
+                        7, ['<', ['get', 'symbolrank'], 10],
+                        10, ['<', ['get', 'symbolrank'], 11],
+                        11, ['<', ['get', 'symbolrank'], 13],
+                        12, ['<', ['get', 'symbolrank'], 15],
+                        13, ['>=', ['get', 'symbolrank'], 11],
+                        14, ['>=', ['get', 'symbolrank'], 15]]
+                ],
+                layout: {
+                    'text-field': nameField,
+                    'text-font': MEDIUM,
+                    'text-justify': 'auto',
+                    'text-max-width': 7,
+                    'text-letter-spacing': LETTER_SPACING,
+                    'symbol-sort-key': ['get', 'symbolrank'],
+                    'text-size': ['interpolate', ['cubic-bezier', 0.2, 0, 0.9, 1], ['zoom'],
+                        3, ['step', ['get', 'symbolrank'], 13, 6, 11],
+                        6, ['step', ['get', 'symbolrank'], 18, 6, 16, 7, 14],
+                        8, ['step', ['get', 'symbolrank'], 20, 9, 16, 10, 14],
+                        15, ['step', ['get', 'symbolrank'], 24, 9, 20, 12, 16, 15, 14]]
+                },
+                paint: {'text-color': '#000000', 'text-halo-color': '#ffffff', 'text-halo-width': 1, 'text-halo-blur': 1}
+            },
+            {
+                id: 'custom-settlement-minor-label',
+                sourceLayer: 'place_label',
+                minzoom: 2, maxzoom: 13,
+                filter: ['all',
+                    ['<=', ['get', 'filterrank'], 3],
+                    ['match', ['get', 'class'], ['settlement', 'disputed_settlement'], true, false],
+                    ['step', ['zoom'], ['>', ['get', 'symbolrank'], 6],
+                        4, ['>=', ['get', 'symbolrank'], 7],
+                        6, ['>=', ['get', 'symbolrank'], 8],
+                        7, ['>=', ['get', 'symbolrank'], 10],
+                        10, ['>=', ['get', 'symbolrank'], 11],
+                        11, ['>=', ['get', 'symbolrank'], 13],
+                        12, ['>=', ['get', 'symbolrank'], 15]]
+                ],
+                layout: {
+                    'text-field': nameField,
+                    'text-font': ROMAN,
+                    'text-justify': 'auto',
+                    'text-max-width': 7,
+                    'text-letter-spacing': LETTER_SPACING,
+                    'symbol-sort-key': ['get', 'symbolrank'],
+                    'text-size': ['interpolate', ['cubic-bezier', 0.2, 0, 0.9, 1], ['zoom'],
+                        3, ['step', ['get', 'symbolrank'], 11, 9, 10],
+                        6, ['step', ['get', 'symbolrank'], 14, 9, 12, 12, 10],
+                        8, ['step', ['get', 'symbolrank'], 16, 9, 14, 12, 12, 15, 10],
+                        13, ['step', ['get', 'symbolrank'], 22, 9, 20, 12, 16, 15, 14]]
+                },
+                paint: {'text-color': '#000000', 'text-halo-color': '#ffffff', 'text-halo-width': 1, 'text-halo-blur': 1}
+            },
+            {
+                id: 'custom-settlement-subdivision-label',
+                sourceLayer: 'place_label',
+                minzoom: 10, maxzoom: 15,
+                filter: ['all',
+                    ['match', ['get', 'class'], ['disputed_settlement_subdivision', 'settlement_subdivision'], true, false],
+                    ['<=', ['number', ['get', 'filterrank']], 3]
+                ],
+                layout: {
+                    'text-field': nameField,
+                    'text-font': MEDIUM,
+                    'text-transform': 'uppercase',
+                    'text-letter-spacing': LETTER_SPACING,
+                    'text-max-width': 7,
+                    'text-padding': 3,
+                    'text-size': ['interpolate', ['cubic-bezier', 0.5, 0, 1, 1], ['zoom'],
+                        11, ['match', ['get', 'type'], 'suburb', 12, 11.5],
+                        15, ['match', ['get', 'type'], 'suburb', 16, 15]]
+                },
+                paint: {'text-color': '#000000', 'text-halo-color': '#ffffff', 'text-halo-width': 1.3}
+            },
+            {
+                id: 'custom-state-label',
+                sourceLayer: 'place_label',
+                minzoom: 3, maxzoom: 9,
+                filter: ['match', ['get', 'class'], ['state', 'disputed_state'], true, false],
+                layout: {
+                    'text-field': nameField,
+                    'text-font': BOLD,
+                    'text-transform': 'uppercase',
+                    'text-letter-spacing': LETTER_SPACING,
+                    'text-max-width': 6,
+                    'text-size': ['interpolate', ['cubic-bezier', 0.85, 0.7, 0.65, 1], ['zoom'],
+                        4, ['step', ['get', 'symbolrank'], 9, 6, 8, 7, 7],
+                        9, ['step', ['get', 'symbolrank'], 21, 6, 16, 7, 14]]
+                },
+                paint: {'text-color': '#000000', 'text-halo-color': '#ffffff', 'text-halo-width': 1}
+            },
+            {
+                id: 'custom-country-label',
+                sourceLayer: 'place_label',
+                minzoom: 1, maxzoom: 10,
+                filter: ['match', ['get', 'class'], ['country', 'disputed_country'], true, false],
+                layout: {
+                    'text-field': nameField,
+                    'text-font': MEDIUM,
+                    'text-justify': 'auto',
+                    'text-max-width': 6,
+                    'text-letter-spacing': LETTER_SPACING,
+                    'text-size': ['interpolate', ['cubic-bezier', 0.2, 0, 0.7, 1], ['zoom'],
+                        1, ['step', ['get', 'symbolrank'], 11, 4, 9, 5, 8],
+                        9, ['step', ['get', 'symbolrank'], 22, 4, 19, 5, 17]]
+                },
+                paint: {'text-color': '#000000', 'text-halo-color': '#ffffff', 'text-halo-width': 1.25}
+            },
+            {
+                id: 'custom-continent-label',
+                sourceLayer: 'natural_label',
+                minzoom: 0.75, maxzoom: 3,
+                filter: ['==', ['get', 'class'], 'continent'],
+                layout: {
+                    'text-field': nameField,
+                    'text-font': MEDIUM,
+                    'text-transform': 'uppercase',
+                    'text-letter-spacing': LETTER_SPACING,
+                    'text-max-width': 6,
+                    'text-size': ['interpolate', ['exponential', 0.5], ['zoom'], 0, 10, 2.5, 15]
+                },
+                paint: {'text-color': '#000000', 'text-halo-color': '#ffffff', 'text-halo-width': 1.5}
+            }
+        ];
+
+        layers.forEach(function (l) {
+            var paint = Object.assign({}, l.paint, {
+                'text-opacity-transition': {duration: 0},
+            });
+            glMap.addLayer({
+                id: l.id,
+                type: 'symbol',
+                source: 'custom-place-labels',
+                'source-layer': l.sourceLayer,
+                minzoom: l.minzoom,
+                maxzoom: l.maxzoom,
+                filter: l.filter,
+                layout: l.layout,
+                paint: paint,
+                slot: 'top'
+            });
+        });
+
+        revealMap();
+    }
+    mapboxLayer.getMapboxMap().once('idle', addCustomPlaceLabels);
+
+    function applyTypeFilter() {
+        Object.keys(towerMarkers).forEach(function (ref) {
+            var entry = towerMarkers[ref];
+            var shouldShow = typeVisible(entry.data.type);
+            if (shouldShow && !map.hasLayer(entry.marker)) {
+                entry.marker.addTo(map);
+                applyTowerVisualState(entry.marker, entry.size, !entry.bright);
+            } else if (!shouldShow && map.hasLayer(entry.marker)) {
+                map.removeLayer(entry.marker);
+            }
+        });
+        Object.keys(remainsMarkers).forEach(function (cid) {
+            var entry = remainsMarkers[cid];
+            var n = remainsActiveCount(cid);
+            var shouldShow = n > 0;
+            if (shouldShow) {
+                if (!map.hasLayer(entry.marker)) entry.marker.addTo(map);
+            } else if (map.hasLayer(entry.marker)) {
+                map.removeLayer(entry.marker);
+            }
+        });
+        if (currentSelection) {
+            if (currentSelection.type === 'tower') {
+                var ref = currentSelection.id;
+                var t = towerMarkers[ref].data;
+                if (!typeVisible(t.type)) {
+                    resetSelection();
+                } else {
+                    _origSelectTower(ref);
+                    updateDetailPanel();
+                }
+            } else if (currentSelection.type === 'remains') {
+                var cid = currentSelection.id;
+                var rCount = remainsActiveCount(cid);
+                if (rCount === 0) {
+                    resetSelection();
+                } else {
+                    _origSelectRemains(cid);
+                    updateDetailPanel();
+                }
+            } else {
+                var arc = arcsById[currentSelection.id];
+                if (!arc || !arcPassesAll(arc)) {
+                    resetSelection();
+                } else {
+                    _origSelectConnection(currentSelection.id);
+                    updateDetailPanel();
+                }
+            }
+        }
+    }
+
+    var LEFT_PANEL_DIVIDER =
+        '<hr style="margin:10px 0;border:none;border-top:1px solid #999;">';
+
+    var LeftPanel = L.Control.extend({
+        options: { position: 'topleft' },
+        onAdd: function () {
+            function triIcon(color) {
+                return '<svg width="13" height="13" viewBox="0 0 20 20" ' +
+                            'style="display:block;flex:0 0 auto;overflow:visible;">' +
+                         '<polygon points="10,2 16,18 4,18" fill="' + color +
+                                  '" stroke="' + darkenColor(color, STROKE_DARKEN_FACTOR) +
+                                  '" stroke-width="1.4" stroke-linejoin="round"/>' +
+                       '</svg>';
+            }
+            function circIcon(color) {
+                return '<svg width="12" height="12" viewBox="0 0 12 12" ' +
+                            'style="display:block;flex:0 0 auto;overflow:visible;">' +
+                         '<circle cx="6" cy="6" r="5.2" fill="' + color +
+                                 '" stroke="' + darkenColor(color, STROKE_DARKEN_FACTOR) +
+                                 '" stroke-width="1.4"/>' +
+                       '</svg>';
+            }
+            function typeNameHtml(label) {
+                return label;
+            }
+            function subHeadHtml(text) {
+                return '<div style="font-family:Roboto, monospace;font-weight:400;' +
+                            'font-size:12px;text-transform:uppercase;letter-spacing:0.5px;' +
+                            'word-spacing:-4px;margin:10px 0 4px;">' + text + '</div>';
+            }
+            function legendRowHtml(iconSvg, labelHtml) {
+                return '<div style="display:flex;align-items:center;gap:8px;padding:3px 0;">' +
+                         iconSvg + '<span>' + labelHtml + '</span>' +
+                       '</div>';
+            }
+            function accordionHeaderHtml(headerId, arrowId, label, startOpen) {
+                return '<div id="' + headerId + '" style="cursor:pointer;display:flex;' +
+                                   'justify-content:space-between;' +
+                                   'align-items:center;user-select:none;' +
+                                   'font-family:Roboto, monospace;' +
+                                   'font-weight:700;">' +
+                  '<span style="font-size:12px;text-transform:uppercase;' +
+                               'word-spacing:-6px;letter-spacing:1px;">' +
+                    label +
+                  '</span>' +
+                  '<span id="' + arrowId + '" ' +
+                        'style="font-family:Arial, sans-serif;' +
+                               'font-weight:300;font-size:10px;color:#888;' +
+                               'margin-left:12px;">' + (startOpen ? '&#9650;' : '&#9660;') + '</span>' +
+                '</div>';
+            }
+            function typeCheckboxHtml(type, i) {
+                var color = CONFIG.tower_colors[type] || CONFIG.tower_colors.DEFAULT;
+                var checked = !excludedTypes[type];
+                return '<label class="lpCheckRow" style="display:flex;align-items:center;' +
+                              'gap:10px;cursor:pointer;padding:4px 0;">' +
+                         '<input type="checkbox" data-type="' + type + '" ' +
+                                'id="typeFilter_' + i + '"' + (checked ? ' checked' : '') +
+                                ' style="position:absolute;opacity:0;width:0;height:0;margin:0;">' +
+                         '<span class="lpCheckBox" data-color="' + color + '" style="' +
+                                'width:16px;height:16px;flex:0 0 auto;border-radius:3px;' +
+                                'display:flex;align-items:center;justify-content:center;' +
+                                'border:1.5px solid ' + (checked ? color : '#999') + ';' +
+                                'background:' + (checked ? color : '#fff') + ';">' +
+                           (checked ? CHECK_SVG : '') +
+                         '</span>' +
+                         '<span>' + typeNameHtml(typeLabel[type] || type) + '</span>' +
+                       '</label>';
+            }
+
+            var legendHtml =
+                legendRowHtml(circIcon(CONFIG.remains_color), REMAINS_LABEL) +
+                LEFT_PANEL_DIVIDER +
+                subHeadHtml('Towers') +
+                CONFIG.tower_types.map(function (type) {
+                    var color = CONFIG.tower_colors[type] || CONFIG.tower_colors.DEFAULT;
+                    return legendRowHtml(triIcon(color), typeNameHtml(typeLabel[type] || type));
+                }).join('') +
+                LEFT_PANEL_DIVIDER +
+                subHeadHtml(CONNECTION_LEGEND_COPY.header) +
+                '<div style="display:flex;align-items:center;margin-bottom:2px;">' +
+                  '<svg width="24" height="10" style="margin-right:8px;">' +
+                    '<line x1="0" y1="5" x2="24" y2="5" stroke="' +
+                           CONFIG.viewshed_color + '" stroke-width="2"/>' +
+                  '</svg>' + CONNECTION_LEGEND_COPY.viewshed + '</div>' +
+                '<div style="display:flex;align-items:center;">' +
+                  '<svg width="24" height="10" style="margin-right:8px;">' +
+                    '<line x1="0" y1="5" x2="24" y2="5" stroke="' +
+                           CONFIG.in_range_color + '" stroke-width="2" stroke-dasharray="' +
+                           CONFIG.in_range_dash + '"/>' +
+                  '</svg>' + CONNECTION_LEGEND_COPY.blindSpot + '</div>';
+
+            var filtersBodyHtml =
+                '<div style="font-size:11px;color:#888;font-style:italic;' +
+                            'margin:0 0 4px;max-width:260px;line-height:1.3;">' +
+                  'Unchecking a tower type will hide the remains that ' +
+                  'matched only to that tower type.' +
+                '</div>' +
+                CONFIG.tower_types.map(function (type, i) {
+                    return typeCheckboxHtml(type, i);
+                }).join('');
+            var div = L.DomUtil.create('div', 'lpScrollPanel');
+            div.style.cssText =
+                'width:340px;max-width:340px;' +
+                'max-height:' + Math.max(0, map.getContainer().clientHeight - 20) + 'px;' +
+                'display:flex;flex-direction:column;' +
+                'border-radius:6px;overflow:hidden;' +
+                'box-shadow:0 1px 5px rgba(0,0,0,0.4);' +
+                'font:500 12px/1.45 Arial, sans-serif;' +
+                'color:#222;';
+            var scrollInner = L.DomUtil.create('div', 'lpScrollInner', div);
+            scrollInner.style.cssText =
+                'background:white;flex:1 1 auto;min-height:0;overflow-y:auto;' +
+                'box-sizing:border-box;padding:16px;';
+            scrollInner.innerHTML =
+                '<div style="position:relative;">' +
+                  '<input id="entitySearch" type="text" ' +
+                         'placeholder="Search by name, case number, or tower number" ' +
+                         'style="width:100%;box-sizing:border-box;padding:4px 6px;' +
+                                'border:1px solid #ccc;border-radius:3px;' +
+                                'font:500 12px Arial, sans-serif;' +
+                                'outline:none;">' +
+                  '<div id="searchResults" style="position:absolute;top:100%;left:0;' +
+                                                'right:0;background:white;border:1px solid #ccc;' +
+                                                'border-top:none;max-height:240px;overflow-y:auto;' +
+                                                'display:none;z-index:1000;' +
+                                                'font:500 12px Arial, sans-serif;"></div>' +
+                '</div>' +
+                '<div id="lpDescSection">' +
+                  LEFT_PANEL_DIVIDER +
+                  '<div style="font-family:Arial, sans-serif;' +
+                              'font-size:20px;line-height:120%;font-weight:600;' +
+                              'color:#222;margin-bottom:6px;">' +
+                    'Dying on Camera' +
+                  '</div>' +
+                  '<div style="font:500 12px Arial, sans-serif;' +
+                              'color:#555;">' +
+                    'This map shows cases where migrants’ remains have been found near ' +
+                    'Border Patrol surveillance towers. Click on a set of remains, a ' +
+                    'tower, or the connection between them to learn more.' +
+                  '</div>' +
+                '</div>' +
+                '<div id="lpDetailSection" style="display:none;">' +
+                  LEFT_PANEL_DIVIDER +
+                  '<div id="lpDetail"></div>' +
+                '</div>' +
+                '<div id="lpFilterSection">' +
+                  LEFT_PANEL_DIVIDER +
+                  accordionHeaderHtml('legendAccHeader', 'legendAccArrow',
+                                       'L<span style="margin-left:-1px;">e</span>' +
+                                       '<span style="margin-left:-1px;">g</span>end', true) +
+                  '<div id="legendAccContent" style="margin-top:10px;">' +
+                    legendHtml +
+                  '</div>' +
+                  LEFT_PANEL_DIVIDER +
+                  accordionHeaderHtml('filtersHeader', 'filtersArrow',
+                                       'Fil<span style="margin-left:-1px;">t</span>ers', false) +
+                  '<div id="filtersContent" style="display:none;margin-top:10px;margin-bottom:10px;">' +
+                    filtersBodyHtml +
+                  '</div>' +
+                '</div>' +
+                '<div id="lpMethoSection">' +
+                  LEFT_PANEL_DIVIDER +
+                  '<div style="font:500 11px Arial, sans-serif;' +
+                              'color:#888;">' +
+                    'This map does not show every migrant death or surveillance tower. ' +
+                    'It shows only deaths near towers, and the towers near those deaths. ' +
+                    'Learn more about our ' +
+                    '<a href="https://www.technologyreview.com/2026/09/21/1144161/border-towers-surveillance-methodology/" class="methodology-link"><b>methodology</b></a>.' +
+                  '</div>' +
+                '</div>' +
+                '<div id="lpBrandingSection">' +
+                  LEFT_PANEL_DIVIDER +
+                  '<div style="padding:2px 0;text-align:center;"><svg width="165" height="16" viewBox="0 0 165 16" fill="none" xmlns="http://www.w3.org/2000/svg"><g clip-path="url(#clip0_409_3095)"><path d="M28.6196 0V2.19469H31.9622V12.8546H34.3553V2.19469H37.6946V0H28.6196Z" fill="#3F3F3F"/><path d="M37.5178 7.24486C37.7273 6.04132 38.3395 5.26593 39.5967 5.26593C40.6803 5.26593 41.43 6.07503 41.4987 7.24486H37.5178ZM35.1443 8.23264C35.1443 10.9836 36.8205 13.121 39.7898 13.121C42.0815 13.121 43.5089 11.7354 43.8395 10.0868H41.4987C41.2368 10.8049 40.6967 11.2432 39.7538 11.2432C38.4083 11.2432 37.6422 10.3633 37.4621 8.9406H43.977C43.977 5.65025 42.4416 3.38477 39.5607 3.38477C36.9416 3.38477 35.1443 5.50529 35.1443 8.23938" fill="#3F3F3F"/><path d="M44.4224 8.25291C44.4224 11.0039 46.1869 13.1244 49.0057 13.1244C51.3988 13.1244 52.8819 11.5601 53.039 9.60142H50.7474C50.7082 10.0533 50.4975 10.4711 50.1609 10.764C49.8244 11.0569 49.3893 11.2012 48.95 11.1657C47.4997 11.1657 46.8188 9.99585 46.8188 8.25291C46.8188 6.50997 47.5521 5.34014 48.9828 5.34014C49.3756 5.33507 49.7571 5.47565 50.0576 5.73622C50.3581 5.99679 50.5576 6.35996 50.6197 6.75944H52.9408C52.6134 4.76366 51.1959 3.38818 48.8715 3.38818C46.1477 3.38818 44.4027 5.50871 44.4027 8.25965" fill="#3F3F3F"/><path d="M55.884 0H53.5039V12.8546H55.8774V7.62242C55.8774 6.36494 56.6468 5.5019 57.6944 5.5019C58.6765 5.5019 59.2494 6.20312 59.2494 7.18753V12.8512H61.6229V6.83354C61.6229 4.81079 60.3822 3.38137 58.5325 3.38137C57.3113 3.38137 56.5682 3.86684 55.9298 4.83776H55.8774L55.884 0Z" fill="#3F3F3F"/><path d="M64.6708 3.63084H62.3431V12.8546H64.7167V7.62241C64.7167 6.36493 65.486 5.50189 66.5336 5.50189C67.5158 5.50189 68.0887 6.20311 68.0887 7.18752V12.8512H70.4622V6.83354C70.4622 4.81078 69.2214 3.38137 67.3717 3.38137C66.8371 3.35743 66.3064 3.48574 65.838 3.7522C65.3696 4.01865 64.9816 4.41293 64.7167 4.89169H64.6643L64.6708 3.63084Z" fill="#3F3F3F"/><path d="M77.8545 8.25282C77.8545 10.0497 77.0328 11.2566 75.5857 11.2566C74.1387 11.2566 73.317 10.0531 73.317 8.25282C73.317 6.45257 74.1191 5.21868 75.5857 5.21868C77.0524 5.21868 77.8545 6.44245 77.8545 8.25282ZM70.9075 8.25282C70.9075 11.0038 72.8096 13.1243 75.5857 13.1243C78.3619 13.1243 80.264 11.0038 80.264 8.25282C80.264 5.50187 78.3619 3.38135 75.5857 3.38135C72.8096 3.38135 70.9075 5.51198 70.9075 8.25282Z" fill="#3F3F3F"/><path d="M83.1253 0H80.7518V12.8546H83.1253V0Z" fill="#3F3F3F"/><path d="M90.5667 8.25282C90.5667 10.0497 89.7449 11.2566 88.2979 11.2566C86.8509 11.2566 86.0292 10.0531 86.0292 8.25282C86.0292 6.45257 86.8312 5.21868 88.2979 5.21868C89.7646 5.21868 90.5667 6.44245 90.5667 8.25282ZM83.6196 8.25282C83.6196 11.0038 85.5217 13.1243 88.2979 13.1243C91.0741 13.1243 92.9762 11.0038 92.9762 8.25282C92.9762 5.50187 91.0741 3.38135 88.2979 3.38135C85.5217 3.38135 83.6229 5.51198 83.6229 8.25282" fill="#3F3F3F"/><path d="M99.7824 7.83824C99.7824 9.2036 99.1702 10.3363 97.6708 10.3363C96.4496 10.3363 95.6443 9.41936 95.6443 7.8551C95.6443 6.29083 96.4464 5.33677 97.6511 5.33677C99.0818 5.33677 99.7824 6.48637 99.7824 7.83487V7.83824ZM93.5163 13.1244C93.7618 14.9213 95.2612 16.0001 97.7068 16.0001C99.0327 16.0001 100.185 15.6629 100.938 14.9583C101.593 14.3279 102.002 13.448 102.002 12.1535V3.63091H99.7104V4.60183H99.6645C99.3827 4.20185 99.0085 3.8805 98.5758 3.66683C98.1431 3.45316 97.6656 3.35392 97.1862 3.37806C94.9175 3.37806 93.3101 5.14123 93.3101 7.89218C93.3101 10.6431 95.2743 12.2984 97.255 12.2984C97.6994 12.3159 98.1418 12.2277 98.5478 12.0406C98.9537 11.8535 99.3123 11.5726 99.5958 11.2196H99.6645V12.231C99.6645 13.4885 99.0098 14.156 97.6741 14.156C96.5741 14.156 96.0666 13.7076 95.8767 13.1446H93.5196" fill="#3F3F3F"/><path d="M103.23 15.8753H104.628C106.445 15.8753 107.106 15.137 107.787 13.0872L110.913 3.63086H108.504L107.247 7.78425C106.968 8.63044 106.723 9.80701 106.723 9.80701H106.687C106.687 9.80701 106.389 8.63718 106.111 7.78425L104.785 3.63086H102.29L104.7 10.1913C105.23 11.5803 105.394 12.1905 105.394 12.6928C105.394 13.448 105.011 13.9503 104.068 13.9503H103.23V15.8753Z" fill="#3F3F3F"/><path d="M143.363 0.805786H140.99V3.00048H143.363V0.805786Z" fill="#3F3F3F"/><path d="M116.361 2.26549H119.278C120.535 2.26549 121.242 2.84197 121.242 4.00843C121.242 5.17488 120.561 5.7716 119.235 5.7716H116.361V2.26549ZM121.583 12.8546H124.375L121.259 7.55836C122.83 7.01896 123.727 5.78845 123.727 3.99157C123.734 3.4733 123.638 2.95904 123.446 2.47986C123.254 2.00068 122.97 1.5665 122.611 1.20354C121.877 0.431521 120.935 0 119.337 0H113.88V12.8546H116.361V7.89212H118.685L121.583 12.8546Z" fill="#3F3F3F"/><path d="M125.963 7.24486C126.173 6.04132 126.785 5.26593 128.042 5.26593C129.126 5.26593 129.875 6.07503 129.944 7.24486H125.963ZM123.59 8.23264C123.59 10.9836 125.266 13.1243 128.232 13.1243C130.524 13.1243 131.951 11.7387 132.282 10.0902H129.941C129.682 10.8049 129.129 11.2432 128.215 11.2432C126.87 11.2432 126.104 10.3633 125.924 8.9406H132.419C132.419 5.65025 130.884 3.38477 128.003 3.38477C125.384 3.38477 123.586 5.50529 123.586 8.23938" fill="#3F3F3F"/><path d="M135.054 12.8546H137.323L140.649 3.63086H138.273L136.223 9.88792H136.19L134.157 3.63086H131.748L135.054 12.8546Z" fill="#3F3F3F"/><path d="M143.363 3.63086H140.99V12.8546H143.363V3.63086Z" fill="#3F3F3F"/><path d="M146.264 7.24482C146.474 6.04128 147.086 5.26589 148.343 5.26589C149.427 5.26589 150.176 6.07499 150.245 7.24482H146.264ZM143.89 8.2326C143.89 10.9835 145.567 13.1243 148.536 13.1243C150.828 13.1243 152.255 11.7387 152.586 10.0902H150.245C149.983 10.7914 149.443 11.2229 148.516 11.2229C147.171 11.2229 146.405 10.343 146.225 8.92034H152.72C152.72 5.62999 151.185 3.3645 148.304 3.3645C145.685 3.3645 143.887 5.48502 143.887 8.21912" fill="#3F3F3F"/><path d="M154.753 12.8546H156.897L158.541 6.80996H158.577L160.165 12.8546H162.329L165 3.63086H162.695L161.16 9.52045H161.124L159.536 3.63086H157.509L156.01 9.52045H155.974L154.491 3.63086H152.134L154.753 12.8546Z" fill="#3F3F3F"/><path d="M16.477 0H14.1068V12.8546H16.477V0Z" fill="#3F3F3F"/><path d="M17.0729 0V2.19469H20.4154V12.8546H22.8086V2.19469H26.1511V0H17.0729Z" fill="#3F3F3F"/><path d="M9.54316 0L6.77024 9.35188L3.89256 0H0V12.8546H2.30476V2.69701L5.49345 12.8546H7.92262L10.9476 2.69701V12.8546H13.3048V0H9.54316Z" fill="#3F3F3F"/></g><defs><clipPath id="clip0_409_3095"><rect width="165" height="16" fill="white"/></clipPath></defs></svg></div>' +
+                '</div>';
+            L.DomEvent.disableClickPropagation(div);
+            L.DomEvent.disableScrollPropagation(div);
+            return div;
+        }
+    });
+    var leftPanelControl = new LeftPanel();
+    map.addControl(leftPanelControl);
+
+    function syncCheckbox(cb) {
+        var row = cb.parentNode;
+        var box = row && row.querySelector('.lpCheckBox');
+        if (!box) return;
+        var color = box.getAttribute('data-color');
+        box.style.background = cb.checked ? color : '#fff';
+        box.style.borderColor = cb.checked ? color : '#999';
+        box.innerHTML = cb.checked ? CHECK_SVG : '';
+    }
+
+    Array.prototype.forEach.call(
+        document.querySelectorAll('input[data-type]'),
+        function (cb) {
+            syncCheckbox(cb);
+            cb.addEventListener('change', function () {
+                excludedTypes[cb.getAttribute('data-type')] = !cb.checked;
+                syncCheckbox(cb);
+                applyTypeFilter();
+            });
+        }
+    );
+
+    function wireAccordion(headerId, contentId, arrowId) {
+        document.getElementById(headerId).addEventListener('click', function () {
+            var content = document.getElementById(contentId);
+            var arrow   = document.getElementById(arrowId);
+            var collapsed = content.style.display === 'none';
+            content.style.display = collapsed ? '' : 'none';
+            arrow.innerHTML = collapsed ? '&#9650;' : '&#9660;';
+        });
+    }
+    wireAccordion('legendAccHeader', 'legendAccContent', 'legendAccArrow');
+    wireAccordion('filtersHeader', 'filtersContent', 'filtersArrow');
+
+    map.zoomControl.setPosition('bottomright');
+
+    var searchInput   = document.getElementById('entitySearch');
+    var searchResults = document.getElementById('searchResults');
+
+    function renderSearchResults(query) {
+        var q = query.trim().toLowerCase();
+        if (q.length < 1) {
+            searchResults.style.display = 'none';
+            searchResults.innerHTML = '';
+            return;
+        }
+        function boldMatch(text, query) {
+            var idx = text.toLowerCase().indexOf(query);
+            if (idx === -1) return escapeHtml(text);
+            return escapeHtml(text.slice(0, idx)) + '<b>' + escapeHtml(text.slice(idx, idx + query.length)) +
+                   '</b>' + escapeHtml(text.slice(idx + query.length));
+        }
+
+        var nameOnlyHits = [], nameCaseHits = [], caseHits = [], towerHits = [];
+        CONFIG.remains.forEach(function (r) {
+            var n = remainsActiveCount(r.case_id);
+            if (n === 0) return;
+            var name = (r.info && r.info['remains name']) ? r.info['remains name'] : '';
+            var caseMatch = r.case_id.toLowerCase().indexOf(q) !== -1;
+            var nameMatch = name && name.toLowerCase().indexOf(q) !== -1;
+            if (!caseMatch && !nameMatch) return;
+            var displayName = name ? formatRemainsName(name) : 'Unidentified';
+            displayName = nameMatch ? boldMatch(displayName, q) : escapeHtml(displayName);
+            var label = caseMatch ? (displayName + ', ' + escapeHtml(r.case_id)) : displayName;
+            var hit = { kind: 'remains', label: label, id: r.case_id };
+            if (nameMatch) {
+                (caseMatch ? nameCaseHits : nameOnlyHits).push(hit);
+            } else {
+                caseHits.push(hit);
+            }
+        });
+        CONFIG.towers.forEach(function (t) {
+            if (!typeVisible(t.type)) return;
+            var count = towerActiveCount(t.ref);
+            if (count === 0) return;
+            var refLabel = spacedTowerLabel(t.ref);
+            if (t.ref.toLowerCase().indexOf(q) !== -1 ||
+                refLabel.toLowerCase().indexOf(q) !== -1) {
+                towerHits.push({ kind: 'tower', label: escapeHtml(refLabel), id: t.ref });
+            }
+        });
+        var PER_GROUP_CAP = 5;
+        var hits = nameOnlyHits.slice(0, PER_GROUP_CAP)
+            .concat(nameCaseHits.slice(0, PER_GROUP_CAP))
+            .concat(caseHits.slice(0, PER_GROUP_CAP))
+            .concat(towerHits.slice(0, PER_GROUP_CAP));
+
+        if (hits.length === 0) {
+            searchResults.innerHTML =
+                '<div style="padding:6px 8px;color:#888;">No matches</div>';
+        } else {
+            searchResults.innerHTML = hits.map(function (h, i) {
+                return '<div class="search-hit" data-i="' + i + '" ' +
+                       'style="padding:6px 8px;cursor:pointer;' +
+                              (i > 0 ? 'border-top:1px solid #999;' : '') + '">' +
+                       h.label + '</div>';
+            }).join('');
+            Array.prototype.forEach.call(
+                searchResults.querySelectorAll('.search-hit'),
+                function (el) {
+                    el.addEventListener('mouseenter', function () {
+                        el.style.background = '#eef';
+                    });
+                    el.addEventListener('mouseleave', function () {
+                        el.style.background = '';
+                    });
+                    el.addEventListener('click', function () {
+                        var hit = hits[parseInt(el.getAttribute('data-i'), 10)];
+                        flyToEntity(hit);
+                        searchInput.value = el.textContent;
+                        searchResults.style.display = 'none';
+                    });
+                }
+            );
+        }
+        searchResults.style.display = 'block';
+    }
+
+    function flyToEntity(hit) {
+        if (hit.kind === 'tower') {
+            if (!towerMarkers[hit.id]) return;
+            selectTower(hit.id);
+        } else {
+            if (!remainsMarkers[hit.id]) return;
+            selectRemains(hit.id);
+        }
+    }
+
+    searchInput.addEventListener('input', function (e) {
+        renderSearchResults(e.target.value);
+    });
+    searchInput.addEventListener('focus', function (e) {
+        if (e.target.value) renderSearchResults(e.target.value);
+    });
+    document.addEventListener('click', function (e) {
+        if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+            searchResults.style.display = 'none';
+        }
+    });
+
+    var detailPanel = document.getElementById('lpDetail');
+    var lpDetailSection = document.getElementById('lpDetailSection');
+    var lpMethoSection = document.getElementById('lpMethoSection');
+    var lpDescSection = document.getElementById('lpDescSection');
+
+    function updateDetailPanel() {
+        if (!currentSelection) {
+            lpDetailSection.style.display = 'none';
+            lpMethoSection.style.display = '';
+            lpDescSection.style.display = '';
+            detailPanel.innerHTML = '';
+            return;
+        }
+        lpMethoSection.style.display = 'none';
+        lpDescSection.style.display = 'none';
+        var body;
+        if (currentSelection.type === 'tower') {
+            var entry = towerMarkers[currentSelection.id];
+            if (!entry) { lpDetailSection.style.display = 'none'; return; }
+            body = towerDetailHtml(entry.data);
+        } else if (currentSelection.type === 'remains') {
+            var rentry = remainsMarkers[currentSelection.id];
+            if (!rentry) { lpDetailSection.style.display = 'none'; return; }
+            body = remainsDetailHtml(rentry.data);
+        } else {
+            var arc = arcsById[currentSelection.id];
+            if (!arc) { lpDetailSection.style.display = 'none'; return; }
+            body = connectionDetailHtml(arc);
+        }
+        detailPanel.innerHTML = '<div style="user-select:text;">' + body + '</div>';
+        lpDetailSection.style.display = '';
+    }
+
+    detailPanel.addEventListener('click', function (e) {
+        var reselect = e.target.closest('.reselect-tower, .reselect-remains');
+        if (!reselect) return;
+        e.stopPropagation();
+        if (reselect.classList.contains('reselect-tower')) {
+            selectTower(reselect.getAttribute('data-ref'));
+        } else {
+            selectRemains(reselect.getAttribute('data-case'));
+        }
+    });
+
+    function collapseAccordion(contentId, arrowId) {
+        var content = document.getElementById(contentId);
+        var arrow = document.getElementById(arrowId);
+        if (content && content.style.display !== 'none') {
+            content.style.display = 'none';
+            arrow.innerHTML = '&#9660;';
+        }
+    }
+    function openAccordion(contentId, arrowId) {
+        var content = document.getElementById(contentId);
+        var arrow = document.getElementById(arrowId);
+        if (content && content.style.display === 'none') {
+            content.style.display = '';
+            arrow.innerHTML = '&#9650;';
+        }
+    }
+    function collapseOnNewSelection() {
+        openAccordion('legendAccContent', 'legendAccArrow');
+        collapseAccordion('filtersContent', 'filtersArrow');
+    }
+
+    var _origSelectTower = selectTower;
+    selectTower = function (ref) { collapseOnNewSelection(); _origSelectTower(ref); updateDetailPanel(); };
+    var _origSelectRemains = selectRemains;
+    selectRemains = function (cid) { collapseOnNewSelection(); _origSelectRemains(cid); updateDetailPanel(); };
+    var _origSelectConnection = selectConnection;
+    selectConnection = function (id) { collapseOnNewSelection(); _origSelectConnection(id); updateDetailPanel(); };
+    var _origResetSelection = resetSelection;
+    resetSelection = function () { _origResetSelection(); updateDetailPanel(); };
+    map.off('click');
+    map.on('click', resetSelection);
+
+    var leftPanelEl = leftPanelControl.getContainer();
+    var leftPanelHome = leftPanelEl.parentNode;
+    var leftPanelDesktopStyle = leftPanelEl.style.cssText;
+    var leftPanelInnerEl = leftPanelEl.querySelector('.lpScrollInner') || leftPanelEl;
+    var leftPanelInnerDesktopStyle = leftPanelInnerEl.style.cssText;
+    var mapContainerEl = map.getContainer();
+    var mapFrameEl = mapContainerEl.closest('.map-container') || mapContainerEl;
+    var mobileMql = window.matchMedia('(max-width: 768px)');
+
+    var DETENT_PEEK = 0.28, DETENT_HALF = 0.57, DETENT_FULL = 0.97;
+    var FIT_MIN = 0.60, FIT_MAX = 0.90;
+    var SEARCH_HIDE_AT = 0.90;
+
+    var searchWrapperEl = document.getElementById('entitySearch').parentNode;
+    var brandingEl = leftPanelEl.querySelector('#lpBrandingSection');
+
+    var mobileSearchEl = document.createElement('div');
+    mobileSearchEl.id = 'mobileSearch';
+    mobileSearchEl.style.cssText =
+        'position:absolute;top:8px;left:8px;right:8px;z-index:1200;' +
+        'background:#fff;border-radius:10px;padding:8px;box-sizing:border-box;' +
+        'box-shadow:0 1px 6px rgba(0,0,0,0.28);display:none;' +
+        'transition:opacity .18s ease;';
+
+    var drawerEl = document.createElement('div');
+    drawerEl.id = 'mobileDrawer';
+    drawerEl.style.cssText =
+        'position:absolute;left:0;right:0;bottom:0;z-index:1300;' +
+        'background:#fff;border-radius:10px 10px 0 0;' +
+        'box-shadow:0 -2px 12px rgba(0,0,0,0.22);' +
+        'display:none;flex-direction:column;';
+
+    var handleZoneEl = document.createElement('div');
+    handleZoneEl.style.cssText =
+        'flex:0 0 auto;padding:10px 0 6px;display:flex;justify-content:center;' +
+        'cursor:grab;touch-action:none;';
+    var handleEl = document.createElement('div');
+    handleEl.style.cssText = 'width:80px;height:8px;border-radius:8px;background:#ddd;';
+    handleZoneEl.appendChild(handleEl);
+
+    var drawerContentEl = document.createElement('div');
+    drawerContentEl.style.cssText =
+        'flex:1 1 auto;overflow-y:auto;-webkit-overflow-scrolling:touch;' +
+        'touch-action:pan-y;overscroll-behavior:contain;';
+
+    drawerEl.appendChild(handleZoneEl);
+    drawerEl.appendChild(drawerContentEl);
+    mapFrameEl.appendChild(mobileSearchEl);
+    mapFrameEl.appendChild(drawerEl);
+
+    var drawerHeight = 0;
+
+    function frameHeight() {
+        return mapFrameEl.clientHeight || window.innerHeight;
+    }
+
+    function headSectionHeight() {
+        var desc = document.getElementById('lpDescSection');
+        var detail = document.getElementById('lpDetailSection');
+        var head = (desc && desc.offsetHeight) ? desc :
+                   ((detail && detail.offsetHeight) ? detail : null);
+        if (!head) return 0;
+        return head.offsetTop + head.offsetHeight;
+    }
+    function peekHeight() {
+        var vh = frameHeight();
+        var head = headSectionHeight();
+        var handle = handleZoneEl.offsetHeight || 24;
+        if (!head) return vh * DETENT_PEEK;
+        return Math.min(Math.max(vh * DETENT_PEEK, handle + head + 14), vh * 0.5);
+    }
+    function detentList() {
+        var vh = frameHeight();
+        var fit = drawerContentEl.scrollHeight + handleZoneEl.offsetHeight;
+        fit = Math.max(vh * FIT_MIN, Math.min(vh * FIT_MAX, fit));
+        var list = [peekHeight(), vh * DETENT_HALF, fit, vh * DETENT_FULL];
+        list.sort(function (a, b) { return a - b; });
+        return list.filter(function (v, i) { return i === 0 || v - list[i - 1] > 24; });
+    }
+
+    function setDrawerHeight(h, animate) {
+        var vh = frameHeight();
+        h = Math.max(peekHeight() * 0.6, Math.min(vh * DETENT_FULL, h));
+        drawerHeight = h;
+        drawerEl.style.transition = animate
+            ? 'height .28s cubic-bezier(.32,.72,0,1)'
+            : 'none';
+        drawerEl.style.height = h + 'px';
+        var covered = h > vh * SEARCH_HIDE_AT;
+        mobileSearchEl.style.opacity = covered ? '0' : '1';
+        mobileSearchEl.style.pointerEvents = covered ? 'none' : '';
+    }
+
+    function fitMapAroundDrawer() {
+        if (!mobileMql.matches || currentSelection) return;
+        map.fitBounds(defaultViewBounds, {
+            paddingBottomRight: L.point(0, drawerHeight),
+            animate: false
+        });
+    }
+
+    function snapDrawer(velocity) {
+        var list = detentList();
+        var nearest = list[0], best = Infinity;
+        list.forEach(function (d) {
+            var dist = Math.abs(d - drawerHeight);
+            if (dist < best) { best = dist; nearest = d; }
+        });
+        if (Math.abs(velocity) > 0.5) {
+            var idx = list.indexOf(nearest);
+            if (velocity > 0 && idx < list.length - 1) nearest = list[idx + 1];
+            if (velocity < 0 && idx > 0) nearest = list[idx - 1];
+        }
+        setDrawerHeight(nearest, true);
+        fitMapAroundDrawer();
+    }
+
+    var dragging = false, dragStartY = 0, dragStartH = 0;
+    var lastY = 0, lastT = 0, dragVel = 0;
+
+    handleZoneEl.addEventListener('pointerdown', function (e) {
+        dragging = true;
+        dragStartY = lastY = e.clientY;
+        dragStartH = drawerHeight;
+        lastT = e.timeStamp;
+        dragVel = 0;
+        handleZoneEl.style.cursor = 'grabbing';
+        handleZoneEl.setPointerCapture(e.pointerId);
+        e.preventDefault();
+    });
+    handleZoneEl.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        var dt = e.timeStamp - lastT;
+        if (dt > 0) dragVel = (lastY - e.clientY) / dt;
+        lastY = e.clientY;
+        lastT = e.timeStamp;
+        setDrawerHeight(dragStartH + (dragStartY - e.clientY), false);
+        e.preventDefault();
+    });
+    function endDrag(e) {
+        if (!dragging) return;
+        dragging = false;
+        handleZoneEl.style.cursor = 'grab';
+        try { handleZoneEl.releasePointerCapture(e.pointerId); } catch (err) {}
+        snapDrawer(dragVel);
+    }
+    handleZoneEl.addEventListener('pointerup', endDrag);
+    handleZoneEl.addEventListener('pointercancel', endDrag);
+
+    handleZoneEl.addEventListener('click', function () {
+        if (Math.abs(lastY - dragStartY) > 6) return;
+        var list = detentList();
+        var idx = 0, best = Infinity;
+        list.forEach(function (d, i) {
+            var dist = Math.abs(d - drawerHeight);
+            if (dist < best) { best = dist; idx = i; }
+        });
+        setDrawerHeight(list[(idx + 1) % list.length], true);
+        fitMapAroundDrawer();
+    });
+    handleZoneEl.setAttribute('role', 'button');
+    handleZoneEl.setAttribute('tabindex', '0');
+    handleZoneEl.setAttribute('aria-label', 'Resize panel');
+    handleZoneEl.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        handleZoneEl.click();
+    });
+
+    function applyMobileLayout(mql) {
+        if (mql.matches) {
+            mobileSearchEl.appendChild(searchWrapperEl);
+            drawerContentEl.appendChild(leftPanelEl);
+            drawerEl.appendChild(brandingEl);
+            brandingEl.style.cssText =
+                'flex:0 0 auto;background:#fff;padding:0 16px 16px;';
+            leftPanelInnerEl.style.cssText = 'background:white;';
+            mobileSearchEl.style.display = '';
+            drawerEl.style.display = 'flex';
+            leftPanelEl.style.cssText =
+                'background:white;width:100%;max-width:100%;' +
+                'box-sizing:border-box;padding:16px;' +
+                'font:500 12px/1.45 Arial, sans-serif;' +
+                'color:#222;';
+            mapContainerEl.style.height = '';
+            map.setMaxBounds(dataBounds.pad(MAXBOUNDS_PAD_MOBILE));
+            setDrawerHeight(frameHeight() * DETENT_HALF, false);
+            fitMapAroundDrawer();
+        } else {
+            leftPanelHome.appendChild(leftPanelEl);
+            leftPanelInnerEl.insertBefore(searchWrapperEl, leftPanelInnerEl.firstChild);
+            leftPanelInnerEl.appendChild(brandingEl);
+            brandingEl.style.cssText = '';
+            mobileSearchEl.style.display = 'none';
+            drawerEl.style.display = 'none';
+            leftPanelEl.style.cssText = leftPanelDesktopStyle;
+            leftPanelInnerEl.style.cssText = leftPanelInnerDesktopStyle;
+            mapContainerEl.style.height = '';
+            map.setMaxBounds(dataBounds.pad(MAXBOUNDS_PAD_DESKTOP));
+        }
+        setTimeout(function () { map.invalidateSize(); }, 50);
+    }
+    applyMobileLayout(mobileMql);
+    mobileMql.addEventListener('change', applyMobileLayout);
+    window.addEventListener('resize', function () {
+        if (mobileMql.matches) setDrawerHeight(drawerHeight, false);
+    });
+
+    resetSelection();
+}
+
+function startTowerMapApp() {
+    var dependenciesReady = window.L && window.mapboxgl &&
+        window.L.MapboxGL && window.L.mapboxGL;
+
+    if (!dependenciesReady) {
+        dependencyChecks += 1;
+        if (dependencyChecks <= 200) {
+            window.setTimeout(startTowerMapApp, 50);
+        } else {
+            console.error(
+                'Tower map could not start. Load leaflet.js, mapbox-gl.js, ' +
+                'and leaflet-mapbox-gl.js before app.js.'
+            );
+        }
+        return;
+    }
+
+    initTowerMapApp().catch(function (error) {
+        console.error('Tower map could not initialize:', error);
+        var overlay = document.getElementById('mapLoadOverlay');
+        if (overlay) overlay.remove();
+    });
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startTowerMapApp, { once: true });
+} else {
+    startTowerMapApp();
+}
+}());
+
+  </script>
+</body>
+</html>
